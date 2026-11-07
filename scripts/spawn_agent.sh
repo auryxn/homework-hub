@@ -54,17 +54,57 @@ printf '%s\t%s\t%s\t%s\n' "$TS" "$ID" "$SUBJECT" "$REPO_PATH" >> "$QUEUE"
 SESSION_KEY="agent:main:subject-${FOLDER}"
 HERE_ROOT="$(cd "$ROOT/.." && pwd)"
 
+# --- attachments from Teams / uploads (paths passed by the server) ----------
+FILES_JSON="${HOMEWORK_HUB_FILES:-[]}"
+FILES_BLOCK="$(printf '%s' "$FILES_JSON" | node -e '
+let raw="";process.stdin.on("data",d=>raw+=d).on("end",()=>{
+  let list=[];try{list=JSON.parse(raw||"[]")}catch(_){}
+  if(!Array.isArray(list)||!list.length){console.log("(вложений нет)");return}
+  console.log(list.map(f=>"- "+f.path+"  ("+Math.round((f.size||0)/1024)+" КБ)").join("\n"));
+});' 2>/dev/null)"
+[ -z "$FILES_BLOCK" ] && FILES_BLOCK="(вложений нет)"
+DESCRIPTION_TEXT="${HOMEWORK_HUB_DESC:-<пусто>}"
+DUE_TEXT="${HOMEWORK_HUB_DUE:-не указан}"
+POINTS_TEXT="${HOMEWORK_HUB_POINTS:-не указаны}"
+
+# Java-задания: код в репозиторий обязателен (правило Лёши от 2026-10-23).
+case "$SUBJECT" in
+  *"Java"*) CODE_RULE="2a) ОБЯЗАТЕЛЬНО для Java: в папку задания кладётся не только README.md, но и файл(ы) с кодом (.java) — или архив проекта (.zip). Код должен быть рабочим и компилироваться (javac). В README — как запустить и пример вывода." ;;
+  *)          CODE_RULE="2a) Код добавляй только если задание этого требует." ;;
+esac
+
+log "attachments: $(printf '%s' "$FILES_BLOCK" | head -20)"
+
 read -r -d '' PROMPT <<PROMPT_EOF
 Ты — предметный агент по "${SUBJECT}" в системе Homework Hub. Выполни задание полностью и самостоятельно, от начала до конца.
 
 ЗАДАНИЕ (id=${ID})
-${DESC}
+Название: ${DESC}
+Предмет: ${SUBJECT}
+Дедлайн: ${DUE_TEXT}
+Баллы: ${POINTS_TEXT}
+
+ОПИСАНИЕ ЗАДАНИЯ (из Teams):
+${DESCRIPTION_TEXT}
+
+ВЛОЖЕНИЯ — ОБЯЗАТЕЛЬНО прочитай их ПЕРЕД решением (это файлы задания из Teams/загрузок пользователя):
+${FILES_BLOCK}
+
+ЧТЕНИЕ ФАЙЛОВ:
+- .md / .txt / .csv — просто прочитай файл (read tool / cat).
+- .pdf — pdftotext НЕ УСТАНОВЛЕН. Используй: /tmp/pdfenv/bin/python -c "from pypdf import PdfReader; r=PdfReader('ПУТЬ'); print('\n'.join(p.extract_text() or '' for p in r.pages))"  (готовый venv с pypdf уже есть). Если venv пропал — python3 -m venv /tmp/pdfenv && /tmp/pdfenv/bin/pip install pypdf.
+
+Требования, критерии оценки и данные для решения бери в первую очередь из вложений и описания выше; они главнее твоих общих предположений о задании. Если вложение противоречит названию задания — приоритет у вложения. Если файл не читается — скажи об этом в итоге, а не игнорируй молча.
 
 СТИЛЬ (ОБЯЗАТЕЛЬНО): прочитай сначала ${HERE_ROOT}/homework-hub/agents-subjects/STYLE.md и строго следуй ему. Кратко: масштаб решения = вес задания. Это студенческая работа, она должна выглядеть так, будто её сделал прилежный студент. НЕ переусложняй.
 
 ТРЕБОВАНИЯ:
+0) Если ОПИСАНИЕ ЗАДАНИЯ пустое и вложений нет — НЕ выдумывай задание. Остановись, верни короткий отчёт «нет описания/вложений», не коммить и не вызывай mark_done.
 1) Изучи задание и подготовь решение, адекватное его объёму. Для простого концептуального задания (5-10 баллов) — ~1 страница текста и максимум 1-2 небольшие диаграммы. Код добавляй ТОЛЬКО если задание прямо требует написать код. Не делай папки diagrams/assets с рендером, mindmap, sequence+deployment+value и т.п. для простых заданий.
-2) Соблюдай единый стиль всех решений. Создай папку в репозитории sdc-homework-3 по пути "${REPO_PATH}/" и положи туда README.md (задание + ответ по пунктам). Лишние файлы — только если их требует задание. Решение согласовано с другими заданиями: не дублируй, следи за консистентностью.
+2) Соблюдай единый стиль всех решений. Создай папку в репозитории sdc-homework-3 по пути "${REPO_PATH}/" и положи туда README.md (задание + ответ по пунктам). Лишние файлы — только если их требует задание.
+${CODE_RULE}
+2b) Если в задании есть «Ask ChatGPT ... Share the result to chat», сгенерируй сам ответ, который дал бы ChatGPT, и добавь его в README отдельным блоком «ChatGPT result (for the assignment chat)». В Teams/чат ничего не отправляй — это делает пользователь.
+Решение согласовано с другими заданиями: не дублируй, следи за консистентностью.
 3) Закоммить и запушь в репо sdc-homework-3 https://github.com/auryxn/sdc-homework-3.git (gh уже авторизован под auryxn, рабочая папка тебе известна). Целевая папка: ${REPO_PATH}/.
 4) Обнови статус задания в Homework Hub. Вызови: bash ${HERE}/mark_done.sh "${ID}" "${REPO_URL}" (или POST ${API}/api/assignments/${ID}/done с {"repo_url":"${REPO_URL}"}). Это переведёт карточку в статус "Выполнено" и привяжет ссылку.
 5) Верни короткий итог (5-8 строк) и ссылку на папку задания в репозитории.

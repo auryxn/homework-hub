@@ -13,6 +13,9 @@
 # ---------------------------------------------------------------------------
 set -u
 
+# launchd starts with a minimal PATH — make node/openclaw reachable.
+export PATH="/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
+
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
 LOGS="$ROOT/data/logs"
@@ -35,9 +38,14 @@ fi
 HEALTH="$(curl -s --max-time 3 "$API/api/health" || true)"
 log "server health: ${HEALTH:-<unreachable>}"
 
-# 2. Real Teams scan
+# 2. Real Teams scan (needs the OpenClaw browser with Teams logged in)
 if command -v node >/dev/null 2>&1; then
-  SCAN_OUT="$(node "$HERE/scan_teams.mjs" 2>&1)"
+  if ! curl -s --max-time 2 http://127.0.0.1:18800/json/version >/dev/null 2>&1; then
+    log "browser CDP not up — starting via openclaw"
+    command -v openclaw >/dev/null 2>&1 && openclaw browser start >>"$LOG" 2>&1 || true
+    sleep 3
+  fi
+  SCAN_OUT="$(node "$HERE/scan_teams.mjs" --enrich --enrich-limit 20 2>&1)"
   RC=$?
   printf '%s\n' "$SCAN_OUT" >> "$LOG"
   log "scan exit=${RC}"
