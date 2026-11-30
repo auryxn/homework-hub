@@ -209,15 +209,15 @@
       "course": "2026 HR S5 Multithread Java",
       "due": "2026-12-04T10:00:00.000Z",
       "points": 10,
-      "status": "in_progress",
+      "status": "done",
       "description": "engsyst/java-threads-cinema-skeleton: Thread Synchronization: Cinema Ticket Booking\n\n\nengsyst/java-threads-stock-market-skeleton\n\n\n\nКаждое задание оценивается по 10 бальной шкале, затем берется среднее.",
       "files": [],
       "repo_path": "multithread-java/volatile-and-synchronization",
-      "repo_url": null,
+      "repo_url": "https://github.com/auryxn/sdc-homework-3/tree/main/multithread-java/volatile-and-synchronization",
       "teams_url": "https://teams.microsoft.com/l/entity/66aeee93-507d-479a-a3ef-8f494af43945/classroom?context=%7B%22subEntityId%22%3A%22%7B%5C%22version%5C%22%3A%5C%221.0%5C%22,%5C%22config%5C%22%3A%7B%5C%22classes%5C%22%3A%5B%7B%5C%22id%5C%22%3A%5C%22d5714d69-e21f-4a00-aa19-51cc3e9b4a9d%5C%22,%5C%22assignmentIds%5C%22%3A%5B%5C%22c51ca0a0-cfba-48b0-ae07-178c9576ff17%5C%22%5D%7D%5D%7D,%5C%22action%5C%22%3A%5C%22navigate%5C%22,%5C%22view%5C%22%3A%5C%22assignment-viewer%5C%22,%5C%22appId%5C%22%3A%5C%22ccb65bcd-04ba-421a-8791-a299a70904b6%5C%22%7D%22,%22channelId%22%3Anull%7D",
       "resources_url": null,
       "created_at": "2026-11-30T11:17:18.264Z",
-      "updated_at": "2026-11-30T12:42:58.163Z"
+      "updated_at": "2026-11-30T13:22:44.258Z"
     },
     {
       "id": "hometask-2-powerbi",
@@ -336,7 +336,7 @@
     "imported_at": "2026-10-08T12:37:37.173873",
     "source": "teams-scrape det_upcoming_final.json + det_completed_final.json",
     "count": 19,
-    "updated_at": "2026-11-30T12:42:58.163Z",
+    "updated_at": "2026-11-30T13:22:44.258Z",
     "last_scan": "2026-11-30T12:43:37.244Z",
     "scanned_total": 14,
     "updated_by": "Julius (Telegram report 2026-10-15)",

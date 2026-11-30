@@ -15,6 +15,8 @@ Completes Multithread Java assignments end-to-end → writes deliverables into
   Код обязан быть рабочим и компилируемым; изменяемые/ручные входные данные выносить в `input.txt`.
 
 ## Working log
+- 2026-11-30 Data parallelism (id=data-parallelism, 10 б., вариант №3): прямоугольный фильтр r=9,k=5, Java 21, 4K, сильная/слабая масштабируемость, README + код + графики → multithread-java/data-parallelism/ (commit cf0aaf2).
+- 2026-11-30 Volatile and synchronization (id=volatile-and-synchronization, 10 б.): две лабы — cinema booking (unsafe/global/per-seat + deadlock demo) и stock board (visibility, lost updates, compound quote). Код + README + логи → multithread-java/volatile-and-synchronization/ (commit 63ff261). JDK 25 (Corretto).
 - (append per-task notes here)
 
 ## Style

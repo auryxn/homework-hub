@@ -26,10 +26,17 @@ log "watching ${REPO_PATH} for a commit (up to ${TIMEOUT_MIN}m)"
 for _i in $(seq 1 "$TRIES"); do
   if [ -f "$REPO_CLONE/$REPO_PATH/README.md" ] && [ -n "$(git -C "$REPO_CLONE" log -1 --oneline -- "$REPO_PATH" 2>/dev/null)" ]; then
     log "solution is committed"
-    if git -C "$REPO_CLONE" push origin HEAD:main >/dev/null 2>&1; then
-      log "pushed to origin/main"
-    else
-      log "push failed — will still mark done with the repo link"
+    PUSHED=0
+    for _p in 1 2 3 4 5; do
+      PUSH_OUT="$(git -C "$REPO_CLONE" push origin HEAD:main 2>&1)"
+      if [ $? -eq 0 ] || printf "%s" "$PUSH_OUT" | grep -q "up-to-date"; then
+        PUSHED=1; log "pushed to origin/main"; break
+      fi
+      log "push attempt ${_p} failed: $(printf "%s" "$PUSH_OUT" | tail -1)"
+      sleep 60
+    done
+    if [ "$PUSHED" -eq 0 ]; then
+      log "push failed after retries — marking done anyway, link may 404 until pushed"
     fi
     bash "$HERE/mark_done.sh" "$ID" "$REPO_URL" >>"$LOG" 2>&1 || true
     python3 - "$JOBS/$ID.json" "$REPO_URL" <<'PY' 2>/dev/null || true
