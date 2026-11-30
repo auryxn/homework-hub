@@ -16,7 +16,7 @@ const http = require('http');
 const fs = require('fs');
 const fsp = require('fs/promises');
 const path = require('path');
-const { spawn } = require('child_process');
+const { spawn, execFileSync } = require('child_process');
 const crypto = require('crypto');
 
 const PORT = parseInt(process.env.PORT || '8787', 10);
@@ -203,6 +203,38 @@ function groupByStatus(list) {
   };
 }
 
+// A job keeps its pid after it finishes, and macOS can reuse that pid later.
+// Only treat the job as live when the pid still runs OUR launcher for THIS id.
+function isAgentProcess(pid, id) {
+  if (!pid) return false;
+  try {
+    const cmd = execFileSync('ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8' });
+    return cmd.includes('spawn_agent.sh') && cmd.includes(String(id));
+  } catch (_) {
+    return false;
+  }
+}
+
+// On boot, any job still marked "running" without a live launcher is stale
+// (Mac reboot, crash, kill -9). Otherwise the UI would show a phantom agent.
+function reconcileJobs() {
+  let files = [];
+  try { files = fs.readdirSync(JOBS_DIR).filter((f) => f.endsWith('.json')); } catch (_) { return; }
+  for (const f of files) {
+    const p = path.join(JOBS_DIR, f);
+    try {
+      const j = JSON.parse(fs.readFileSync(p, 'utf8'));
+      if (j.status === 'running' && !isAgentProcess(j.agent_pid, j.id)) {
+        j.status = 'failed';
+        j.note = (j.note ? j.note + '; ' : '') + 'stale: launcher process not found at startup';
+        j.finished_at = j.finished_at || new Date().toISOString();
+        fs.writeFileSync(p, JSON.stringify(j, null, 2) + '\n');
+        console.log('[homework-hub] stale job:', j.id);
+      }
+    } catch (_) { /* skip broken job file */ }
+  }
+}
+
 function slugify(s) {
   return String(s)
     .toLowerCase()
@@ -224,8 +256,8 @@ async function spawnAgent(a) {
   // the OS later — only a job in "running" state with a live pid blocks a relaunch.
   try {
     const prev = JSON.parse(await fsp.readFile(jobPath, 'utf8'));
-    if (prev && prev.agent_pid && prev.status === 'running') {
-      try { process.kill(prev.agent_pid, 0); return prev.agent_pid; } catch (_) { /* dead */ }
+    if (prev && prev.status === 'running' && isAgentProcess(prev.agent_pid, a.id)) {
+      return prev.agent_pid;
     }
   } catch (_) { /* no prior job */ }
 
@@ -812,8 +844,8 @@ async function handleApi(req, res, urlPath) {
       const data = await loadData();
       const a = data.assignments.find((x) => x.id === id);
       let running = false;
-      if (job && job.agent_pid && job.status === 'running') {
-        try { process.kill(job.agent_pid, 0); running = true; } catch (_) { running = false; }
+      if (job && job.status === 'running' && isAgentProcess(job.agent_pid, id)) {
+        running = true;
       }
       return sendJson(req, res, 200, {
         ok: true, id,
@@ -907,6 +939,7 @@ const server = http.createServer(async (req, res) => {
 (async function main() {
   await ensureDirs();
   await loadData(); // creates a default file if missing
+  reconcileJobs();
   server.listen(PORT, HOST, () => {
     console.log(`[homework-hub] listening on http://${HOST}:${PORT}`);
     console.log(`[homework-hub] data: ${DATA_FILE}`);

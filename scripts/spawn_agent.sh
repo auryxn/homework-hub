@@ -147,14 +147,22 @@ fi
 
 log "=== agent finished id=${ID} exit=${RC} dur=${DUR}s ==="
 
+# The CLI can hit its own timeout after the work is actually delivered. A
+# finished solution counts as success even when the exit code is non-zero.
+DELIVERED=0
+if [ -f "$REPO_CLONE/$REPO_PATH/README.md" ]; then DELIVERED=1; fi
+if [ "$RC" -ne 0 ] && [ "$DELIVERED" -eq 1 ]; then
+  log "agent exited rc=${RC} but ${REPO_PATH}/README.md exists — treating as delivered"
+fi
+
 # --- Write finish info back into the job file ------------------------------
 if [ -f "$JOB" ]; then
-  python3 - "$JOB" "$RC" "$DUR" <<'PY' 2>/dev/null || true
+  python3 - "$JOB" "$RC" "$DUR" "$DELIVERED" <<'PY' 2>/dev/null || true
 import json,sys,datetime
-p,rc,dur=sys.argv[1],int(sys.argv[2]),int(sys.argv[3])
+p,rc,dur,delivered=sys.argv[1],int(sys.argv[2]),int(sys.argv[3]),sys.argv[4]=='1'
 try: d=json.load(open(p))
 except Exception: d={}
-d['status']='finished' if rc==0 else 'failed'
+d['status']='finished' if (rc==0 or delivered) else 'failed'
 d['exit_code']=rc
 d['duration_s']=dur
 d['finished_at']=datetime.datetime.now().isoformat()
@@ -163,7 +171,7 @@ PY
 fi
 
 # --- Safety net: if agent didn't mark done, still surface the repo link -----
-if [ "$RC" -eq 0 ]; then
+if [ "$RC" -eq 0 ] || [ "$DELIVERED" -eq 1 ]; then
   STATUS="$(curl -s --max-time 5 "$API/api/assignments/${ID}" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("status",""))' 2>/dev/null || true)"
   if [ "$STATUS" != "done" ]; then
     log "agent did not mark done (status=${STATUS}); marking done with repo link"
