@@ -8,11 +8,17 @@
   <key>ProgramArguments</key>
   <array>
     <string>/bin/bash</string>
-    <string>/Users/auryxn/.openclaw/workspace/homework-hub/scripts/daily_scan.sh</string>
+    <string>/Users/auryxn/.openclaw/workspace/projects/homework-hub/scripts/daily_scan.sh</string>
   </array>
 
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>/Users/auryxn/.openclaw/bin:/Users/auryxn/.local/bin:/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+
   <key>WorkingDirectory</key>
-  <string>/Users/auryxn/.openclaw/workspace/homework-hub</string>
+  <string>/Users/auryxn/.openclaw/workspace/projects/homework-hub</string>
 
   <key>StartCalendarInterval</key>
   <dict>
@@ -23,9 +29,9 @@
   </dict>
 
   <key>StandardOutPath</key>
-  <string>/Users/auryxn/.openclaw/workspace/homework-hub/data/logs/launchd.out.log</string>
+  <string>/Users/auryxn/.openclaw/workspace/projects/homework-hub/data/logs/launchd.out.log</string>
   <key>StandardErrorPath</key>
-  <string>/Users/auryxn/.openclaw/workspace/homework-hub/data/logs/launchd.err.log</string>
+  <string>/Users/auryxn/.openclaw/workspace/projects/homework-hub/data/logs/launchd.err.log</string>
 
   <key>RunAtLoad</key>
   <false/>

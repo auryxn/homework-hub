@@ -1,27 +1,28 @@
 <!DOCTYPE html>
-<html lang="ru">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Агент · Homework Hub</title>
-  <link rel="stylesheet" href="style.css" />
-</head>
-<body>
-  <header class="topbar">
-    <div class="brand">
-      <a class="back" href="index.html">← Назад</a>
-      <h1>Терминал агента</h1>
-    </div>
-    <div class="meta" id="topMeta"></div>
-  </header>
-
-  <main class="detail-wrap">
-    <div class="agent-head" id="agentHead"></div>
-    <div class="agent-bar"><span class="agent-state st-idle" id="agentState">○ агент остановлен</span></div>
-    <pre class="terminal" id="terminal">Ожидание вывода агента…</pre>
-  </main>
-
-  <script src="app.js"></script>
-  <script>HH.initAgent();</script>
-</body>
-</html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Агент · Study Studio</title>
+<link rel="stylesheet" href="studio.css">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+</head><body>
+<div class="app">
+<nav class="side" aria-label="Разделы">
+  <div class="brand"><span class="mark" aria-hidden="true">🦾</span><h1>Агент<small>исполнение задания</small></h1></div>
+  <div class="navlabel">Навигация</div>
+  <a class="nlink" href="index.html"><span class="ico">←</span>К списку</a>
+  <a class="nlink" id="toAssign" href="index.html"><span class="ico">📄</span>Карточка</a>
+  <div class="tools"><button id="th"><span class="ico">🌗</span>Тема</button></div>
+</nav>
+<main class="main"><div class="wrap">
+  <div class="page-head"><h2 id="agentTitle">Терминал агента</h2><span class="agent-state st-idle" id="agentState">○ агент остановлен</span></div>
+  <div class="mut" id="agentHead"></div>
+  <pre class="term" id="terminal">Ожидание вывода агента…</pre>
+</div></main></div>
+<script src="app.js"></script>
+<script>
+  (function(){ var id = new URLSearchParams(location.search).get('id');
+    if (id) document.getElementById('toAssign').href = 'assignment.html?id=' + encodeURIComponent(id); })();
+  HH.initAgent();
+</script>
+</body></html>

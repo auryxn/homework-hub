@@ -48,8 +48,22 @@
     return { text: txt, cls, rel };
   }
 
+  function localDT(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    const p = (n) => String(n).padStart(2, '0');
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
   async function getJSON(url) {
     const r = await fetch(url, { headers: { Accept: 'application/json' } });
+    if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + url);
+    return r.json();
+  }
+
+  async function putJSON(url, body) {
+    const r = await fetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
     if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + url);
     return r.json();
   }
@@ -88,11 +102,20 @@
     return '<button class="btn btn-start" data-start="' + esc(a.id) + '">Начать выполнять</button>';
   }
 
+  function progressHTML(a) {
+    const p = Number(a.progress);
+    if (a.status === 'done') return '<div class="progress-mini">✓ готово</div>';
+    if (!p) return '';
+    return '<div class="progress-mini"><div class="pr" style="flex:1"><i style="width:' + Math.min(100, p) + '%"></i></div>' + Math.round(p) + '%</div>';
+  }
+
   // ---------- card ----------
   function card(a) {
     const due = fmtDue(a.due);
+    const sc = subjectColor(a.subject);
+    const subjCls = sc ? 'subj-' + sc.toLowerCase().replace(/[^a-z0-9]+/g, '-') : '';
     const node = el(
-      '<article class="card" data-id="' + esc(a.id) + '">' +
+      '<article class="card ' + subjCls + '" data-id="' + esc(a.id) + '">' +
         '<div class="card-top">' +
           subjectBadge(a.subject) +
           statusPill(a) +
@@ -100,6 +123,7 @@
         '<h3 class="card-title">' + esc(a.title) + '</h3>' +
         '<div class="card-due ' + due.cls + '">⏰ ' + esc(due.text) +
           (due.rel ? ' <span class="rel">(' + esc(due.rel) + ')</span>' : '') + '</div>' +
+        progressHTML(a) +
         '<div class="card-foot">' +
           '<span class="points">' + (a.points != null ? esc(a.points) + ' б.' : '—') + '</span>' +
           '<span class="card-actions">' + actionsHTML(a) + '</span>' +
@@ -133,7 +157,6 @@
     const del = node.querySelector('[data-del]');
     if (del) del.addEventListener('click', async (e) => {
       e.stopPropagation();
-      if (!confirm('Удалить задание «' + a.title + '»?')) return;
       del.disabled = true; del.textContent = 'Удаление…';
       try { await delJSON('/api/assignments/' + encodeURIComponent(a.id)); }
       catch (err) { console.error(err); }
@@ -143,83 +166,258 @@
   }
 
   // ---------- views ----------
-  let STATE = { active: 'due' };
+  let STATE = { active: 'list', q: '', layout: 'board' };
 
-  function renderDue(data, host) {
+  const SUBJECTS = ['Soft Engineering', 'OS And Syst Software', 'Multithread Java',
+    'Machine Learning', 'Basics of IP Law', 'Web Dev .NET', 'Backend Node.js',
+    'Networks', 'Web Development', 'Basics of BA-PM', 'SQL And Data Processing'];
+
+  function multi(s){ return String(s||'').split(',').map(x=>x.trim()).filter(Boolean); }
+
+  function subjectColor(subject){
+    const s = String(subject||'').toLowerCase();
+    for (const k of SUBJECTS) if (s.includes(k.toLowerCase())) return k;
+    return null;
+  }
+
+  function matches(a, q){
+    if (!q) return true;
+    const hay = [a.title, a.subject, a.course, a.description, a.id].join(' ').toLowerCase();
+    return hay.includes(q.toLowerCase());
+  }
+
+  function statBlock(items){
+    const now = Date.now();
+    const active = items.filter(a => a.status !== 'done');
+    const overdue = items.filter(a => a.status !== 'done' && a.due && new Date(a.due).getTime() < now);
+    const week = items.filter(a => { const t = a.due ? new Date(a.due).getTime() : 0; return a.status !== 'done' && t > now && t < now + 7*86400000; });
+    const done = items.filter(a => a.status === 'done');
+    const pct = items.length ? Math.round(done.length / items.length * 100) : 0;
+    return el('<div class="kp">' +
+      '<div><b>' + active.length + '</b><span>активных</span></div>' +
+      '<div><b style="color:var(--red)">' + overdue.length + '</b><span>просрочено</span></div>' +
+      '<div><b>' + week.length + '</b><span>на этой неделе</span></div>' +
+      '<div><b>' + pct + '%</b><span>выполнено · ' + done.length + '/' + items.length + '</span>' +
+        '<div class="pr" style="margin-top:8px"><i style="width:' + pct + '%;background:var(--acc)"></i></div></div>' +
+    '</div>');
+  }
+
+  function renderList(data, host){
     host.innerHTML = '';
-    const items = data._active || data.assignments;
+    host.appendChild(statBlock(data.assignments));
+    const q = STATE.q;
+    const active = data.assignments.filter(a => a.status !== 'done' && matches(a, q));
+    const history = data.assignments.filter(a => a.status === 'done' && matches(a, q));
+
+    // group active by deadline day
     const groups = {};
-    for (const a of items) {
-      const key = a.due ? a.due.slice(0, 10) : '';
+    const noDue = [];
+    for (const a of active){
+      if (!a.due) { noDue.push(a); continue; }
+      const key = a.due.slice(0, 10);
       (groups[key] = groups[key] || []).push(a);
     }
+    const keys = Object.keys(groups).sort();
+    keys.forEach(k => {
+      groups[k].sort((x, y) => String(x.due).localeCompare(String(y.due)));
+      const label = new Date(k + 'T00:00:00').toLocaleDateString('ru-RU', { weekday: 'long', day: '2-digit', month: 'long' });
+      const sec = el('<section class="group"><h2 class="group-head">' + esc(label) +
+        ' <span class="group-count">' + groups[k].length + '</span></h2><div class="grid"></div></section>');
+      const grid = sec.querySelector('.grid');
+      groups[k].forEach(a => grid.appendChild(card(a)));
+      host.appendChild(sec);
+    });
+    if (noDue.length){
+      const sec = el('<section class="group"><h2 class="group-head">Без срока <span class="group-count">' + noDue.length + '</span></h2><div class="grid"></div></section>');
+      noDue.forEach(a => sec.querySelector('.grid').appendChild(card(a)));
+      host.appendChild(sec);
+    }
+    if (!active.length && !history.length){
+      host.appendChild(el('<div class="empty">Ничего не нашлось' + (q ? ' по запросу «' + esc(q) + '»' : '') + '</div>'));
+      return;
+    }
+    if (history.length){
+      const det = el('<details class="group" style="margin-top:34px"><summary class="group-head" style="cursor:pointer;list-style:none">' +
+        'Выполнено <span class="group-count">' + history.length + '</span></summary><div class="grid" style="margin-top:12px"></div></details>');
+      history.forEach(a => det.querySelector('.grid').appendChild(card(a)));
+      host.appendChild(det);
+    }
+  }
+
+
+  // ---------- board (3 columns) ----------
+  const BOARD_COLS = [
+    ['not_started', 'Не начато'],
+    ['in_progress', 'Выполняется'],
+    ['done', 'Выполнено']
+  ];
+
+  function renderBoard(data, host){
+    const q = STATE.q;
+    const all = data.assignments.filter(a => matches(a, q));
+    const byCol = { not_started: [], in_progress: [], done: [] };
+    for (const a of all){
+      const k = byCol[a.status] ? a.status : 'not_started';
+      byCol[k].push(a);
+    }
+    const byDue = (x, y) => {
+      const dx = x.due ? Date.parse(x.due) : Infinity;
+      const dy = y.due ? Date.parse(y.due) : Infinity;
+      return dx !== dy ? dx - dy : String(x.title).localeCompare(String(y.title));
+    };
+    Object.keys(byCol).forEach(k => byCol[k].sort(byDue));
+
+    const active = all.filter(a => a.status !== 'done').length;
+    const overdue = all.filter(a => a.status !== 'done' && a.due && Date.parse(a.due) < Date.now()).length;
+
+    host.innerHTML = '';
+    host.appendChild(el('<div class="kp">' +
+      '<div><b>' + active + '</b><span>активных</span></div>' +
+      '<div><b style="color:var(--red)">' + overdue + '</b><span>просрочено</span></div>' +
+      '<div><b>' + byCol.done.length + '</b><span>выполнено</span></div>' +
+      '<div><b>' + (all.length ? Math.round(byCol.done.length / all.length * 100) : 0) + '%</b><span>общий прогресс</span></div>' +
+    '</div>'));
+
+    const wrap = el('<div class="board"></div>');
+    for (const [key, label] of BOARD_COLS){
+      const items = byCol[key];
+      const col = el('<section class="bcol bcol-' + key + '">' +
+        '<h2 class="bcol-head">' + label + ' <span class="group-count">' + items.length + '</span></h2>' +
+        '<div class="bcol-body"></div></section>');
+      const body = col.querySelector('.bcol-body');
+      if (!items.length) body.appendChild(el('<div class="empty small">пусто</div>'));
+      items.forEach(a => body.appendChild(card(a)));
+      wrap.appendChild(col);
+    }
+    host.appendChild(wrap);
+    if (!all.length) host.appendChild(el('<div class="empty">Ничего не нашлось' + (q ? ' по запросу «' + esc(q) + '»' : '') + '</div>'));
+  }
+
+  function renderDueBoard(data, host){
+    const q = STATE.q;
+    const items = data.assignments.filter(a => a.status !== 'done' && matches(a, q));
+    const groups = {};
+    for (const a of items){
+      const k = a.due ? a.due.slice(0, 10) : '';
+      (groups[k] = groups[k] || []).push(a);
+    }
     const keys = Object.keys(groups).sort((x, y) => (x === '' ? 1 : y === '' ? -1 : x.localeCompare(y)));
-    if (!keys.length) return host.appendChild(el('<div class="empty">Нет активных заданий 🎉</div>'));
-    for (const key of keys) {
-      const label = key
-        ? new Date(key + 'T00:00:00').toLocaleDateString('ru-RU', { day: '2-digit', month: 'long', year: 'numeric', weekday: 'short' })
+    host.innerHTML = '';
+    if (!keys.length){ host.appendChild(el('<div class="empty">Активных дедлайнов нет 🎉</div>')); return; }
+    for (const k of keys){
+      const label = k
+        ? new Date(k + 'T00:00:00').toLocaleDateString('ru-RU', { weekday: 'short', day: '2-digit', month: 'long' })
         : 'Без срока';
       const sec = el('<section class="group"><h2 class="group-head">' + esc(label) +
-        ' <span class="group-count">' + groups[key].length + '</span></h2><div class="grid"></div></section>');
+        ' <span class="group-count">' + groups[k].length + '</span></h2><div class="grid"></div></section>');
       const grid = sec.querySelector('.grid');
-      groups[key].forEach((a) => grid.appendChild(card(a)));
+      groups[k].forEach(a => grid.appendChild(card(a)));
       host.appendChild(sec);
     }
   }
 
-  function renderStatus(data, host) {
-    const cols = [
-      ['not_started', 'Не начато'],
-      ['in_progress', 'Выполняется'],
-      ['done', 'Выполнено']
-    ];
-    const active = data._active || data.assignments;
-    const hist = data._history || [];
-    const wrap = el('<div class="columns"></div>');
-    for (const [key, label] of cols) {
-      const items = key === 'done' ? hist : active.filter((a) => a.status === key);
-      const col = el('<section class="column"><h2 class="col-head">' + label +
-        ' <span class="group-count">' + items.length + '</span></h2><div class="col-body"></div></section>');
-      const body = col.querySelector('.col-body');
-      if (!items.length) body.appendChild(el('<div class="empty small">пусто</div>'));
-      items.forEach((a) => body.appendChild(card(a)));
-      wrap.appendChild(col);
-    }
-    host.innerHTML = '';
-    host.appendChild(wrap);
+  function viewBar(){
+    const opts = [['list', 'Список'], ['board', 'Колонки'], ['due', 'Дедлайны']];
+    return '<div class="vbar">' + opts.map(([k, l]) =>
+      '<button data-lv="' + k + '" class="' + (STATE.layout === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div>';
   }
 
-  function renderOverdue(data, host) {
+  function renderCal(data, host){
     host.innerHTML = '';
-    const items = data.overdue || [];
-    if (!items.length) return host.appendChild(el('<div class="empty">Просроченных заданий нет 🎉</div>'));
-    const sec = el('<section class="group"><h2 class="group-head">Просрочено <span class="group-count">' +
-      items.length + '</span></h2><div class="grid"></div></section>');
+    const items = data.assignments.filter(a => a.due && matches(a, STATE.q));
+    const map = {};
+    items.forEach(a => { (map[a.due.slice(0, 10)] = map[a.due.slice(0, 10)] || []).push(a); });
+    const now = new Date();
+    let cur = new Date(now.getFullYear(), now.getMonth(), 1);
+    const nav = el('<div class="nav"><button class="btn" id="calPrev">←</button>' +
+      '<b id="calLabel" style="min-width:160px;text-align:center;text-transform:capitalize"></b>' +
+      '<button class="btn" id="calNext">→</button></div>');
+    host.appendChild(nav);
+    const grid = el('<div class="cal"></div>');
+    host.appendChild(grid);
+    function paint(){
+      grid.innerHTML = '';
+      const y = cur.getFullYear(), m = cur.getMonth();
+      nav.querySelector('#calLabel').textContent = cur.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
+      ['пн','вт','ср','чт','пт','сб','вс'].forEach(d => grid.appendChild(el('<b style="font-size:.72rem;color:var(--mut);text-align:center;padding:4px 0">' + d + '</b>')));
+      const first = new Date(y, m, 1);
+      const offset = (first.getDay() + 6) % 7;
+      const days = new Date(y, m + 1, 0).getDate();
+      for (let i = 0; i < offset; i++) grid.appendChild(el('<div></div>'));
+      for (let d = 1; d <= days; d++){
+        const key = y + '-' + String(m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+        const isNow = key === new Date().toISOString().slice(0, 10);
+        const col = el('<div class="col' + (isNow ? ' now' : '') + '"><b>' + d + '</b></div>');
+        (map[key] || []).forEach(a => {
+          const c = el('<div class="cchip ' + (subjectColor(a.subject) ? 'subj-' + subjectColor(a.subject).toLowerCase().replace(/[^a-z0-9]+/g,'-') : '') + '">' + esc(a.title) + '</div>');
+          c.style.opacity = a.status === 'done' ? '.55' : '';
+          c.addEventListener('click', () => { location.href = 'assignment.html?id=' + encodeURIComponent(a.id); });
+          col.appendChild(c);
+        });
+        grid.appendChild(col);
+      }
+    }
+    paint();
+    nav.querySelector('#calPrev').addEventListener('click', () => { cur = new Date(cur.getFullYear(), cur.getMonth() - 1, 1); paint(); });
+    nav.querySelector('#calNext').addEventListener('click', () => { cur = new Date(cur.getFullYear(), cur.getMonth() + 1, 1); paint(); });
+  }
+
+  function renderStats(data, host){
+    host.innerHTML = '';
+    const items = data.assignments;
+    host.appendChild(statBlock(items));
+    const bySubj = {};
+    items.forEach(a => {
+      const k = a.subject || 'Без предмета';
+      const o = bySubj[k] = bySubj[k] || { total: 0, done: 0 };
+      o.total++; if (a.status === 'done') o.done++;
+    });
+    const sec = el('<section class="group"><h2 class="group-head">По предметам</h2><div class="grid"></div></section>');
     const grid = sec.querySelector('.grid');
-    items.forEach((a) => grid.appendChild(card(a)));
+    Object.keys(bySubj).sort().forEach(k => {
+      const o = bySubj[k];
+      const pct = Math.round(o.done / o.total * 100);
+      const cls = subjectColor(k) ? 'subj-' + subjectColor(k).toLowerCase().replace(/[^a-z0-9]+/g, '-') : '';
+      grid.appendChild(el('<div class="card ' + cls + '" style="cursor:default">' +
+        '<div class="card-top"><span class="badge">' + esc(k) + '</span></div>' +
+        '<div class="card-due">' + o.done + ' из ' + o.total + ' · ' + pct + '%</div>' +
+        '<div class="pr"><i style="width:' + pct + '%"></i></div></div>'));
+    });
     host.appendChild(sec);
   }
 
-  function setTab(tab) {
-    STATE.active = tab;
-    document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+  function renderPlaceholder(name){
+    const v = document.getElementById('v');
+    v.innerHTML = '';
+    v.appendChild(el('<div class="empty">«' + esc(name) + '» скоро появится. Пока доступны список, календарь и прогресс.</div>'));
   }
 
+  function _refresh() { return () => render().then(() => { const f = document.getElementById('clk'); if (f) f.textContent = f.textContent; }); }
+
   async function render() {
-    const view = document.getElementById('view');
+    const view = document.getElementById('v');
+    try { const saved = localStorage.getItem('hh_layout'); if (saved) STATE.layout = saved; } catch (_) {}
+    const tabs = document.querySelectorAll('[data-v]');
+    tabs.forEach(b => b.classList.toggle('on', b.dataset.v === STATE.active));
+    const TITLES = { list: ['Все задания', 'Активные, просроченные и архив — в одном месте.'],
+      sched: ['Расписание', 'Пары на неделе и дедлайны рядом.'],
+      cal: ['Календарь', 'Дедлайны по дням месяца.'], stats: ['Прогресс', 'Сколько сделано по каждому предмету.'],
+      graph: ['Граф связей', 'Визуальная карта зависимостей заданий.'], focus: ['Фокус', 'Помодоро-таймер для сессии.'] };
+    const t = TITLES[STATE.active] || TITLES.list;
+    const hd = document.getElementById('hd'); if (hd) hd.textContent = t[0];
+    const sub = document.getElementById('hdSub'); if (sub) sub.textContent = t[1];
+    if (window.HHGraph && STATE.active !== 'graph') HHGraph.stop();
     try {
       const data = await getJSON('/api/assignments');
-      const SUBJECTS = ['Soft Engineering', 'Basics of IP Law', 'OS And Syst Software', 'Machine Learning', 'Multithread Java'];
-      // active = our 5 subjects and not done; history = everything else
-      data._active = data.assignments.filter(a => SUBJECTS.includes(a.subject) && a.status !== 'done');
-      data._history = data.assignments.filter(a => !data._active.includes(a));
-      document.getElementById('topMeta').textContent =
-        data._active.length + ' активных · ' + data.overdue.length + ' просрочено · ' + data._history.length + ' в истории';
-      const oc = document.getElementById('overdueCount');
-      if (oc) oc.textContent = data.overdue.length;
-      if (STATE.active === 'due') renderDue(data, view);
-      else if (STATE.active === 'status') renderStatus(data, view);
-      else renderOverdue(data, view);
+      const cnt = document.getElementById('cntAll'); if (cnt) cnt.textContent = data.assignments.length;
+      if (STATE.active === 'graph' && window.HHGraph) HHGraph.render(data, view);
+      else if (STATE.active === 'sched' && window.HHSchedule) HHSchedule.render(data, view, _refresh());
+      else if (['cal', 'focus', 'stats'].includes(STATE.active) && window.HHExtra) HHExtra.render(STATE.active, data, view, _refresh());
+      else if (STATE.active === 'stats') renderStats(data, view);
+      else if (STATE.active === 'list' && STATE.layout === 'board') { view.innerHTML = ''; view.appendChild(el(viewBar())); const box = el('<div></div>'); view.appendChild(box); renderBoard(data, box); }
+      else if (STATE.active === 'list' && STATE.layout === 'due') { view.innerHTML = ''; view.appendChild(el(viewBar())); const box = el('<div></div>'); view.appendChild(box); renderDueBoard(data, box); }
+      else if (STATE.active === 'list') { view.innerHTML = ''; view.appendChild(el(viewBar())); const box = el('<div></div>'); view.appendChild(box); renderList(data, box); }
+      else renderList(data, view);
     } catch (err) {
       view.innerHTML = '<div class="empty error">Не удалось загрузить данные: ' + esc(err.message) + '</div>';
     }
@@ -239,14 +437,28 @@
     }
     try {
       const a = await getJSON('/api/assignments/' + encodeURIComponent(id));
-      document.getElementById('topMeta').textContent = a.subject;
+      const tm0 = document.getElementById('topMeta'); if (tm0) tm0.textContent = a.subject;
       document.title = a.title + ' · Homework Hub';
       const due = fmtDue(a.due);
+      const fmtSize = (n) => {
+        if (!n && n !== 0) return '';
+        if (n < 1024) return n + ' Б';
+        if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' КБ';
+        return (n / 1024 / 1024).toFixed(1) + ' МБ';
+      };
       const files = (a.files || []).length
         ? '<ul class="files">' + a.files.map((f) =>
-            '<li>📎 <a href="' + esc(f.url || '#') + '" target="_blank" rel="noopener">' + esc(f.name || f.url) + '</a></li>'
+            '<li>' + (f.source === 'upload' ? '📤 ' : '📎 ') +
+            '<a href="' + esc(f.url || '#') + '" target="_blank" rel="noopener" download>' + esc(f.name || f.url) + '</a>' +
+            (f.size ? ' <span class="muted">(' + fmtSize(f.size) + ')</span>' : '') +
+            ' <button class="file-del" data-name="' + esc(f.name || '') + '" title="Удалить файл">✕</button></li>'
           ).join('') + '</ul>'
         : '<p class="muted">Файлов нет</p>';
+      const uploadBox =
+        '<div class="upload-box">' +
+          '<label class="btn btn-edit file-pick">＋ Добавить файлы<input type="file" id="fileInput" multiple hidden></label>' +
+          '<span class="muted" id="uploadHint">можно перетащить сюда</span>' +
+        '</div>';
 
       const repo = a.repo_url
         ? '<a class="btn btn-link" href="' + esc(a.repo_url) + '" target="_blank" rel="noopener">Открыть репозиторий ↗</a>'
@@ -263,29 +475,139 @@
         (!isRunning && !isDone ? '<button class="btn btn-start" id="actStart">Начать выполнять</button>' : '') +
         (isRunning || isDone ? '<button class="btn btn-term" id="actTerm">⯈ Терминал агента</button>' : '') +
         (!isDone ? '<button class="btn btn-done" id="actDone">Отметить выполненным</button>' : '') +
+        '<button class="btn btn-edit" id="actEdit">✎ Редактировать</button>' +
+        '<button class="btn btn-save edit-only" id="actSave" style="display:none">💾 Сохранить</button>' +
+        '<button class="btn edit-only" id="actCancel" style="display:none">Отмена</button>' +
         '<button class="btn btn-del" id="actDel">Удалить</button>';
       host.appendChild(el(
         '<article class="detail">' +
           '<div class="card-top">' + subjectBadge(a.subject) + statusPill(a) + '</div>' +
-          '<h1 class="detail-title">' + esc(a.title) + '</h1>' +
+          '<h1 class="detail-title view-only">' + esc(a.title) + '</h1>' +
+          '<div class="edit-only" style="display:none"><input class="edit-title" data-edit="title" value="' + esc(a.title) + '"></div>' +
           '<dl class="fields">' +
-            '<div><dt>Курс</dt><dd>' + esc(a.course || '—') + '</dd></div>' +
-            '<div><dt>Дедлайн</dt><dd class="' + due.cls + '">' + esc(due.text) + (due.rel ? ' <span class="rel">(' + esc(due.rel) + ')</span>' : '') + '</dd></div>' +
-            '<div><dt>Баллы</dt><dd>' + (a.points != null ? esc(a.points) : '—') + '</dd></div>' +
-            '<div><dt>Статус</dt><dd>' + esc(STATUS_LABEL[a.status] || a.status) + '</dd></div>' +
+            '<div class="view-only"><dt>Предмет</dt><dd>' + esc(a.subject || '—') + '</dd></div>' +
+            '<div class="edit-only" style="display:none"><dt>Предмет</dt><dd><input data-edit="subject" list="subjList" value="' + esc(a.subject || '') + '" placeholder="Soft Engineering"></dd></div>' +
+            '<div class="view-only"><dt>Курс</dt><dd>' + esc(a.course || '—') + '</dd></div>' +
+            '<div class="edit-only" style="display:none"><dt>Курс</dt><dd><input data-edit="course" value="' + esc(a.course || '') + '" placeholder="2026 HR S5 ..."></dd></div>' +
+            '<div class="view-only"><dt>Дедлайн</dt><dd class="' + due.cls + '">' + esc(due.text) + (due.rel ? ' <span class="rel">(' + esc(due.rel) + ')</span>' : '') + '</dd></div>' +
+            '<div class="edit-only" style="display:none"><dt>Дедлайн</dt><dd><input data-edit="due" type="datetime-local" value="' + esc(localDT(a.due)) + '"></dd></div>' +
+            '<div class="view-only"><dt>Баллы</dt><dd>' + (a.points != null ? esc(a.points) : '—') + '</dd></div>' +
+            '<div class="edit-only" style="display:none"><dt>Баллы</dt><dd><input data-edit="points" type="number" min="0" step="1" value="' + (a.points != null ? esc(a.points) : '') + '"></dd></div>' +
+            '<div class="view-only"><dt>Статус</dt><dd>' + esc(STATUS_LABEL[a.status] || a.status) + '</dd></div>' +
+            '<div class="edit-only" style="display:none"><dt>Статус</dt><dd><select data-edit="status">' +
+              ['not_started', 'in_progress', 'done'].map(function (k) {
+                return '<option value="' + k + '"' + (a.status === k ? ' selected' : '') + '>' + esc(STATUS_LABEL[k]) + '</option>';
+              }).join('') +
+            '</select></dd></div>' +
             '<div><dt>ID</dt><dd><code>' + esc(a.id) + '</code></dd></div>' +
-            '<div><dt>Обновлено</dt><dd>' + esc(a.updated_at || '—') + '</dd></div>' +
+            '<div class="view-only"><dt>Обновлено</dt><dd>' + esc(a.updated_at || '—') + '</dd></div>' +
           '</dl>' +
+          '<datalist id="subjList">' +
+            ['Soft Engineering', 'Basics of IP Law', 'OS And Syst Software', 'Machine Learning', 'Multithread Java', 'Networks', 'Web Development', 'SQL And Data Processing', 'Basics of BA-PM']
+              .map(function (x) { return '<option value="' + esc(x) + '"></option>'; }).join('') +
+          '</datalist>' +
           '<h2 class="section-h">Описание</h2>' +
-          '<div class="desc">' + esc(a.description || 'Нет описания').replace(/\n/g, '<br>') + '</div>' +
-          '<h2 class="section-h">Файлы</h2>' + files +
-          '<h2 class="section-h">Репозиторий</h2><p>' + repo + '</p>' +
-          '<h2 class="section-h">Teams</h2><p>' + teams + '</p>' +
+          '<div class="desc view-only">' + esc(a.description || 'Нет описания').replace(/\n/g, '<br>') + '</div>' +
+          '<div class="edit-only" style="display:none"><textarea class="edit-desc" data-edit="description" rows="12" placeholder="Текст задания…">' + esc(a.description || '') + '</textarea></div>' +
+          '<h2 class="section-h">Файлы</h2>' + files + uploadBox +
+          '<div class="view-only"><h2 class="section-h">Репозиторий</h2><p>' + repo + '</p></div>' +
+          '<div class="edit-only" style="display:none"><h2 class="section-h">Репозиторий (URL)</h2><p><input data-edit="repo_url" value="' + esc(a.repo_url || '') + '" placeholder="https://github.com/..."></p></div>' +
+          '<div class="view-only"><h2 class="section-h">Teams</h2><p>' + teams + '</p></div>' +
+          '<div class="edit-only" style="display:none"><h2 class="section-h">Ссылка на Teams</h2><p><input data-edit="teams_url" value="' + esc(a.teams_url || '') + '" placeholder="https://teams.microsoft.com/l/entity/..."></p></div>' +
           '<div class="actions">' + actions + '</div>' +
         '</article>'
       ));
 
       const reload = () => initDetail();
+
+      // ---- inline editor (PUT /api/assignments/:id) ----
+      const btnEdit = document.getElementById('actEdit');
+      const btnSave = document.getElementById('actSave');
+      const btnCancel = document.getElementById('actCancel');
+      const viewEls = () => Array.from(host.querySelectorAll('.view-only'));
+      const field = (n) => host.querySelector('[data-edit="' + n + '"]');
+      const mode = (on) => {
+        host.classList.toggle('editing', on);
+        viewEls().forEach((n) => { n.style.display = on ? 'none' : ''; });
+        host.querySelectorAll('.edit-only').forEach((n) => { n.style.display = on ? '' : 'none'; });
+        if (btnEdit) btnEdit.style.display = on ? 'none' : '';
+        if (btnSave) btnSave.style.display = on ? '' : 'none';
+        if (btnCancel) btnCancel.style.display = on ? '' : 'none';
+        if (on) { const t = field('title'); if (t) t.focus(); }
+      };
+      // ---- file upload / delete ----
+      const fileInput = document.getElementById('fileInput');
+      const box = host.querySelector('.upload-box');
+      const uploadOne = async (file) => {
+        const r = await fetch('/api/assignments/' + encodeURIComponent(id) + '/files?name=' + encodeURIComponent(file.name), {
+          method: 'POST',
+          headers: { 'Content-Type': file.type || 'application/octet-stream' },
+          body: file
+        });
+        if (!r.ok) {
+          let msg = 'HTTP ' + r.status;
+          try { const j = await r.json(); if (j.error) msg = j.error; } catch (_) {}
+          throw new Error(file.name + ': ' + msg);
+        }
+        return r.json();
+      };
+      const uploadFiles = async (list) => {
+        if (!list || !list.length) return;
+        const hint = document.getElementById('uploadHint');
+        let ok = 0, errs = [];
+        for (let i = 0; i < list.length; i++) {
+          if (hint) hint.textContent = 'Загрузка ' + (i + 1) + ' из ' + list.length + '…';
+          try { await uploadOne(list[i]); ok++; } catch (e) { errs.push(e.message); }
+        }
+        if (errs.length) alert('Не загрузилось:\n' + errs.join('\n'));
+        if (ok) initDetail();
+        else if (hint) hint.textContent = 'можно перетащить сюда';
+      };
+      if (fileInput) {
+        fileInput.addEventListener('change', () => uploadFiles(fileInput.files));
+      }
+      if (box) {
+        box.addEventListener('dragover', (e) => { e.preventDefault(); box.classList.add('drag'); });
+        box.addEventListener('dragleave', () => box.classList.remove('drag'));
+        box.addEventListener('drop', (e) => {
+          e.preventDefault(); box.classList.remove('drag');
+          uploadFiles(e.dataTransfer.files);
+        });
+      }
+      host.querySelectorAll('.file-del').forEach((b) => b.addEventListener('click', async () => {
+        const name = b.dataset.name;
+        if (!confirm('Удалить файл «' + name + '»?')) return;
+        b.disabled = true;
+        try {
+          await fetch('/api/assignments/' + encodeURIComponent(id) + '/files?name=' + encodeURIComponent(name), { method: 'DELETE' });
+        } catch (_) {}
+        initDetail();
+      }));
+
+      if (btnEdit) btnEdit.addEventListener('click', () => mode(true));
+      if (btnCancel) btnCancel.addEventListener('click', () => mode(false));
+      if (btnSave) btnSave.addEventListener('click', async () => {
+        const payload = {
+          title: field('title').value.trim(),
+          subject: field('subject').value.trim() || null,
+          course: field('course').value.trim(),
+          due: field('due').value ? new Date(field('due').value).toISOString() : null,
+          points: field('points').value === '' ? null : Number(field('points').value),
+          status: field('status').value,
+          description: field('description').value,
+          repo_url: field('repo_url').value.trim() || null,
+          teams_url: field('teams_url').value.trim() || null
+        };
+        if (!payload.title) { alert('Название не может быть пустым'); return; }
+        btnSave.disabled = true; btnSave.textContent = 'Сохранение…';
+        try {
+          await putJSON('/api/assignments/' + encodeURIComponent(id), payload);
+          initDetail();
+        } catch (err) {
+          alert('Не сохранилось: ' + err.message);
+          btnSave.disabled = false; btnSave.textContent = '💾 Сохранить';
+        }
+      });
       const st = document.getElementById('actStart');
       if (st) st.addEventListener('click', async () => {
         st.disabled = true; st.textContent = 'Запуск…';
@@ -302,7 +624,6 @@
       });
       const dl = document.getElementById('actDel');
       if (dl) dl.addEventListener('click', async () => {
-        if (!confirm('Удалить задание «' + a.title + '»?')) return;
         dl.disabled = true; dl.textContent = 'Удаление…';
         try { await delJSON('/api/assignments/' + encodeURIComponent(id)); } catch (err) { console.error(err); }
         location.href = 'index.html';
@@ -323,9 +644,10 @@
     try { a = await getJSON('/api/assignments/' + encodeURIComponent(id)); } catch (_) {}
     if (a) {
       document.title = 'Агент · ' + a.title;
-      document.getElementById('topMeta').textContent = a.subject + ' · ' + (STATUS_LABEL[a.status] || a.status);
-      head.innerHTML = '<h1>' + esc(a.title) + '</h1>' +
-        '<div class="muted">' + esc(a.subject) + ' · статус: <b>' + esc(STATUS_LABEL[a.status] || a.status) + '</b>' +
+      const tm = document.getElementById('topMeta');
+      if (tm) tm.textContent = a.subject + ' · ' + (STATUS_LABEL[a.status] || a.status);
+      if (head) head.innerHTML = '<div class="page-head"><b>' + esc(a.title) + '</b></div>' +
+        '<div class="mut">' + esc(a.subject) + ' · статус: <b>' + esc(STATUS_LABEL[a.status] || a.status) + '</b>' +
         (a.repo_url ? ' · <a href="' + esc(a.repo_url) + '" target="_blank" rel="noopener">репозиторий ↗</a>' : '') + '</div>';
     }
 
@@ -358,10 +680,11 @@
       try {
         const s = await getJSON('/api/assignments/' + encodeURIComponent(id) + '/status');
         const running = s.running;
+        const failed = !running && s.job_status === 'failed';
         const badge = document.getElementById('agentState');
         if (badge) {
-          badge.textContent = running ? '● агент работает' : (s.status === 'done' ? '✓ выполнено' : '○ остановлен');
-          badge.className = 'agent-state ' + (running ? 'st-run' : (s.status === 'done' ? 'st-done' : 'st-idle'));
+          badge.textContent = running ? '● агент работает' : (failed ? '✕ ошибка агента' : (s.status === 'done' ? '✓ выполнено' : '○ остановлен'));
+          badge.className = 'agent-state ' + (running ? 'st-run' : (failed ? 'st-err' : (s.status === 'done' ? 'st-done' : 'st-idle')));
         }
         if (!running && pollCount++ > 2) {
           if (es) { try { es.close(); } catch (_) {} }
@@ -374,21 +697,28 @@
 
   // ---------- boot ----------
   function initIndex() {
-    document.getElementById('tabs').addEventListener('click', (e) => {
-      const b = e.target.closest('.tab');
+    document.addEventListener('click', (e) => {
+      const lv = e.target.closest('[data-lv]');
+      if (lv){
+        STATE.layout = lv.dataset.lv;
+        try { localStorage.setItem('hh_layout', STATE.layout); } catch (_) {}
+        render();
+        return;
+      }
+      const b = e.target.closest('[data-v]');
       if (!b) return;
-      setTab(b.dataset.tab);
+      STATE.active = b.dataset.v;
       render();
     });
     render();
   }
 
-  window.HH = { initDetail, initAgent };
+  window.HH = { initDetail, initAgent, initIndex };
 
   if (document.getElementById('terminal')) {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initAgent);
     else initAgent();
-  } else if (document.getElementById('view')) {
+  } else if (document.getElementById('v')) {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initIndex);
     else initIndex();
   }

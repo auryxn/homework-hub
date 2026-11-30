@@ -19,10 +19,12 @@ Homework Hub — это лёгкий локальный сервер и веб-�
 - **Веб-доска заданий:** группировка по дате дедлайна и по статусу, вкладка просроченных, поиск/детали на отдельной странице.
 - **Статусы:** `not_started` (не начато), `in_progress` (в работе), `done` (выполнено); «просрочено» вычисляется на лету (дедлайн прошёл, а статус не `done`).
 - **Единый источник правды:** `data/assignments.json` — задания, статус, предмет, дедлайн, баллы, файлы, ссылка на репозиторий.
-- **Автоматический скан Teams** (`scripts/scan_teams.mjs`) через CDP-браузер OpenClaw (`:18800`), с разпознаванием предмета по названию курса/задания.
+- **Автоматический скан Teams** (`scripts/scan_teams_app.sh`) через **приложение Microsoft Teams** (CDP `:9222`), с распознаванием предмета по названию курса/задания; браузерный `scan_teams.mjs` остаётся запасным вариантом.
 - **Запуск агента-исполнителя** (`scripts/spawn_agent.sh`) — реальный OpenClaw-агент с сессией по предмету; прогресс стримится в `data/logs/agent-<id>.log`, статус — в `data/jobs/<id>.json`.
 - **Потоковый лог агента** в UI (`/api/assignments/:id/log?stream=1`, SSE) и живой статус (`/api/assignments/:id/status`).
-- **Кнопки на карточке:** «Начать выполнять», «Отметить выполненным» (с привязкой ссылки на репозиторий), сброс, удаление, скачивание лога.
+- **Агент учитывает вложения:** при нажатии «Начать выполнять» сервер передаёт исполнителю название, дедлайн, баллы, полное описание и список прикреплённых файлов с абсолютными путями; в промпте отдельно указано читать их ДО решения.
+- **Файлы:** на странице задания — «＋ Добавить файлы» (выбор или drag&drop, несколько сразу), скачивание и удаление; файлы лежат в `data/files/<id>/`.
+- **Кнопки на карточке:** «Начать выполнять», «Отметить выполненным» (с привязкой ссылки на репозиторий), **«✎ Редактировать»** — встроенный редактор прямо на странице задания (название, предмет, курс, дедлайн, баллы, статус, описание, ссылки на репозиторий и Teams), сброс, удаление, скачивание лога.
 - **Профили предметов** (`agents-subjects/*.md`) — контекст, заметки и единый гайд по стилю решений (`STYLE.md`: соразмерность усилий заданию, без кода для теоретических задач).
 - **Расписание:** launchd-задача `com.auryxn.homeworkhub` запускает `daily_scan.sh` ежедневно в 21:00; `setup_wake.sh` готовит plist и подсказки `pmset` для пробуждения Mac.
 
@@ -59,10 +61,14 @@ open http://127.0.0.1:8787
 ### Скан заданий из Teams
 
 ```bash
-# требует запущенного браузера OpenClaw с залогиненным Teams (CDP на :18800)
-node scripts/scan_teams.mjs            # обычный скан
-node scripts/scan_teams.mjs --dry      # распарсить, но не писать
-node scripts/scan_teams.mjs --completed  # заодно вкладка «Выполнено»
+# основной путь: приложение Microsoft Teams (CDP на :9222)
+bash scripts/scan_teams_app.sh            # обычный скан
+bash scripts/scan_teams_app.sh --dry      # распарсить, но не писать
+bash scripts/scan_teams_app.sh --enrich   # + подтянуть инструкции
+bash scripts/scan_teams_app.sh --files    # + скачать вложения и вытащить текст в описание
+
+# запасной путь: браузер OpenClaw с залогиненным Teams (CDP на :18800)
+node scripts/scan_teams.mjs --dry
 
 # или целиком ежедневная процедура (поднять сервер + скан + сводка)
 bash scripts/daily_scan.sh
@@ -90,6 +96,10 @@ bash scripts/spawn_agent.sh <id> <subject> <title>     # запустить аг
 | GET | `/api/assignments` | список заданий (с вычисленным `overdue`) |
 | POST | `/api/assignments` | создать/обновить задание (использует сканер) |
 | GET | `/api/assignments/:id` | одно задание |
+| PUT | `/api/assignments/:id` | **правка задания из UI** (title, subject, course, due, points, status, description, repo_url, teams_url; остальные поля не трогаются) |
+| POST | `/api/assignments/:id/files?name=<файл>` | **загрузка файла** к заданию (тело — сырые байты, до 50 МБ) |
+| DELETE | `/api/assignments/:id/files?name=<файл>` | удалить вложенный файл |
+| GET | `/files/<path>` | скачивание/просмотр вложенного файла |
 | POST | `/api/assignments/:id/start` | перевести в `in_progress` и запустить агента |
 | POST | `/api/assignments/:id/done` | отметить выполненным (+ `repo_url`) |
 | POST | `/api/assignments/:id/reset` | сбросить в `not_started` |
@@ -111,7 +121,11 @@ homework-hub/
 │   └── agent-queue.txt            # очередь запусков агентов
 ├── agents-subjects/               # по файлу на предмет + STYLE.md (гайд по стилю решений)
 ├── scripts/
-│   ├── scan_teams.mjs             # сканер заданий Teams через CDP
+│   ├── scan_teams_app.sh          # сканер через приложение Teams (CDP :9222)
+│   ├── teams_app_cdp.mjs          # helper: открыть Assignments в приложении
+│   ├── scan_teams.mjs             # сканер заданий Teams через CDP (браузер)
+│   ├── download_teams_files.mjs   # скачивание вложений через приложение Teams
+│   ├── enrich_descriptions_from_files.py  # текст из PDF/MD → описание задания
 │   ├── daily_scan.sh              # ежедневная процедура (21:00)
 │   ├── spawn_agent.sh             # запуск OpenClaw-агента по заданию
 │   ├── mark_done.sh               # отметить задание выполненным
@@ -121,6 +135,11 @@ homework-hub/
 ├── screenshots/                   # скриншоты интерфейса
 └── README.md
 ```
+
+## Правила репозитория решений
+
+- База: `sdc-homework-3/<subject>/<task-slug>/README.md`.
+- **Java: код обязателен** — рядом с README всегда лежит исходник `.java` (или архив проекта `.zip`), рабочий и компилируемый через `javac`. Правило зашито в `scripts/spawn_agent.sh` (блок `CODE_RULE`) и в `agents-subjects/multithread-java.md`.
 
 ## Статус
 

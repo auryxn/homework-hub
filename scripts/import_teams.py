@@ -3,14 +3,14 @@
 
 Reads: ~/.openclaw/workspace/teams-assignments/data/det_upcoming_final.json
        ~/.openclaw/workspace/teams-assignments/data/det_completed_final.json
-Writes/merges: ~/.openclaw/workspace/homework-hub/data/assignments.json
+Writes/merges: ~/.openclaw/workspace/projects/homework-hub/data/assignments.json
 Idempotent: matched by id (Teams GUID kept alongside slug id).
 """
 import json, re, os, datetime, unicodedata
 
 HOME = os.path.expanduser("~")
 SRC = os.path.join(HOME, ".openclaw/workspace/teams-assignments/data")
-DST = os.path.join(HOME, ".openclaw/workspace/homework-hub/data/assignments.json")
+DST = os.path.join(HOME, ".openclaw/workspace/projects/homework-hub/data/assignments.json")
 
 SUBJECT_BY_COURSE_KEY = {
     # map by distinctive substrings (lowercased)

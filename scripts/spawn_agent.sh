@@ -48,6 +48,18 @@ REPO_PATH="${FOLDER}/${ID}"
 REPO_URL="https://github.com/auryxn/sdc-homework-3/tree/main/${REPO_PATH}"
 log "repo_path: ${REPO_PATH}"
 
+# Single working copy of the solutions repo. Agents must use exactly this path,
+# otherwise they invent their own clones (e.g. the stale ~/.tmp-sdc-hw).
+REPO_CLONE="${HOMEWORK_HUB_REPO_CLONE:-$HOME/work/sdc-homework-3}"
+export PATH="$HOME/.openclaw/bin:$HOME/.local/bin:$PATH"
+if [ -d "$REPO_CLONE/.git" ]; then
+  git -C "$REPO_CLONE" pull --ff-only --quiet >/dev/null 2>&1 || true
+else
+  mkdir -p "$(dirname "$REPO_CLONE")"
+  git clone https://github.com/auryxn/sdc-homework-3.git "$REPO_CLONE" >/dev/null 2>&1 || true
+fi
+log "repo_clone: ${REPO_CLONE}"
+
 printf '%s\t%s\t%s\t%s\n' "$TS" "$ID" "$SUBJECT" "$REPO_PATH" >> "$QUEUE"
 
 # --- Real OpenClaw agent invocation ----------------------------------------
@@ -101,11 +113,11 @@ ${FILES_BLOCK}
 ТРЕБОВАНИЯ:
 0) Если ОПИСАНИЕ ЗАДАНИЯ пустое и вложений нет — НЕ выдумывай задание. Остановись, верни короткий отчёт «нет описания/вложений», не коммить и не вызывай mark_done.
 1) Изучи задание и подготовь решение, адекватное его объёму. Для простого концептуального задания (5-10 баллов) — ~1 страница текста и максимум 1-2 небольшие диаграммы. Код добавляй ТОЛЬКО если задание прямо требует написать код. Не делай папки diagrams/assets с рендером, mindmap, sequence+deployment+value и т.п. для простых заданий.
-2) Соблюдай единый стиль всех решений. Создай папку в репозитории sdc-homework-3 по пути "${REPO_PATH}/" и положи туда README.md (задание + ответ по пунктам). Лишние файлы — только если их требует задание.
+2) Соблюдай единый стиль всех решений. Рабочая копия репозитория sdc-homework-3: ${REPO_CLONE} — работай ТОЛЬКО в ней, другие клоны не создавай. Создай папку "${REPO_PATH}/" и положи туда README.md (задание + ответ по пунктам). Лишние файлы — только если их требует задание.
 ${CODE_RULE}
 2b) Если в задании есть «Ask ChatGPT ... Share the result to chat», сгенерируй сам ответ, который дал бы ChatGPT, и добавь его в README отдельным блоком «ChatGPT result (for the assignment chat)». В Teams/чат ничего не отправляй — это делает пользователь.
 Решение согласовано с другими заданиями: не дублируй, следи за консистентностью.
-3) Закоммить и запушь в репо sdc-homework-3 https://github.com/auryxn/sdc-homework-3.git (gh уже авторизован под auryxn, рабочая папка тебе известна). Целевая папка: ${REPO_PATH}/.
+3) Закоммить и запушь в репо sdc-homework-3 https://github.com/auryxn/sdc-homework-3.git из ${REPO_CLONE} (gh авторизован под auryxn, лежит в $HOME/.openclaw/bin/gh). Целевая папка: ${REPO_PATH}/.
 4) Обнови статус задания в Homework Hub. Вызови: bash ${HERE}/mark_done.sh "${ID}" "${REPO_URL}" (или POST ${API}/api/assignments/${ID}/done с {"repo_url":"${REPO_URL}"}). Это переведёт карточку в статус "Выполнено" и привяжет ссылку.
 5) Верни короткий итог (5-8 строк) и ссылку на папку задания в репозитории.
 PROMPT_EOF
@@ -114,9 +126,12 @@ log "launching openclaw agent (session=${SESSION_KEY})"
 START_MS=$(date +%s)
 
 # Run the real agent detached-friendly; capture its JSON result in the log.
+# The Hub may be started from an OpenClaw exec session; clear the nested-exec marker.
+unset OPENCLAW_SHELL OPENCLAW_CLI
 cd "$HERE_ROOT" && openclaw agent \
   --session-key "$SESSION_KEY" \
   --message "$PROMPT" \
+  --timeout 1800 \
   --channel telegram --deliver --reply-to "${HOMEWORK_HUB_TG_TARGET:-1139547914}" \
   --json > "$LOG.agent.json" 2>&1
 RC=$?

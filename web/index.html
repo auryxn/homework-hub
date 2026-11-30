@@ -1,34 +1,44 @@
 <!DOCTYPE html>
-<html lang="ru">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Homework Hub</title>
-  <link rel="stylesheet" href="style.css" />
-</head>
-<body>
-  <header class="topbar">
-    <div class="brand">
-      <span class="logo">📚</span>
-      <h1>Homework Hub</h1>
-    </div>
-    <div class="meta" id="topMeta">Загрузка…</div>
-  </header>
-
-  <nav class="tabs" id="tabs">
-    <button class="tab active" data-tab="due">По дедлайнам</button>
-    <button class="tab" data-tab="status">По статусам</button>
-    <button class="tab" data-tab="overdue">Просрочено <span class="badge-count" id="overdueCount">0</span></button>
-  </nav>
-
-  <main id="view">
-    <div class="loading">Загрузка заданий…</div>
-  </main>
-
-  <footer class="footer">
-    <span>Homework Hub · локальный сервер · <code id="apiHint">/api/assignments</code></span>
-  </footer>
-
-  <script src="app.js"></script>
-</body>
-</html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Study Studio — домашки</title>
+<link rel="stylesheet" href="studio.css">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+</head><body>
+<div class="app">
+<nav class="side" aria-label="Разделы">
+  <div class="brand">
+    <span class="mark" aria-hidden="true">📚</span>
+    <h1>Study Studio<small>домашки · ЕГУ</small></h1>
+  </div>
+  <div class="navlabel">Обзор</div>
+  <button data-v="list" class="on"><span class="ico">☰</span>Все задания<span class="navcount" id="cntAll">·</span></button>
+    <button data-v="sched"><span class="ico">🏫</span>Расписание</button>
+  <button data-v="cal"><span class="ico">🗓</span>Календарь</button>
+  <button data-v="graph"><span class="ico">🕸</span>Граф</button>
+  <button data-v="focus"><span class="ico">⏱</span>Фокус</button>
+  <button data-v="stats"><span class="ico">📈</span>Прогресс</button>
+  <div class="tools">
+    <button id="th"><span class="ico">🌗</span>Тема</button>
+  </div>
+</nav>
+<main class="main"><div class="wrap">
+  <div class="page-head"><h2 id="hd">Все задания</h2></div>
+  <p class="lead" id="hdSub">Активные, просроченные и архив — в одном месте.</p>
+  <form id="qa" autocomplete="off">
+    <input type="text" id="qt" placeholder="Новое задание — введите и нажмите Enter" aria-label="Название задания">
+    <select id="qs" aria-label="Предмет"></select>
+    <input type="date" id="qd" aria-label="Срок">
+    <select id="qp" aria-label="Приоритет"><option value="0">Низкий</option><option value="1" selected>Средний</option><option value="2">Высокий</option></select>
+    <button class="btn btn-start" type="submit">＋ Добавить</button>
+  </form>
+  <div id="v"><div class="loading">Загрузка заданий…</div></div>
+</div></main></div>
+<dialog id="ddt"></dialog>
+<script src="schedule.js"></script>
+<script src="graph.js"></script>
+<script src="extra.js"></script>
+<script src="app.js"></script>
+<script>HH.initIndex();</script>
+</body></html>

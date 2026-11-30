@@ -184,6 +184,7 @@ main#view { padding: 18px 22px 60px; max-width: 1240px; margin: 0 auto; }
 .agent-state.st-run { background: #16334a; color: #7fd0ff; border-color: #1e4a6b; }
 .agent-state.st-run::before { content: ''; }
 .agent-state.st-done { background: #12321f; color: #66e29a; border-color: #1c4a2e; }
+.agent-state.st-err { background: #3a1a1a; color: #ff8f8f; border-color: #5c2626; }
 .terminal {
   background: #05080d; border: 1px solid var(--border); border-radius: 12px;
   padding: 16px 18px; margin: 0; height: 62vh; overflow: auto;

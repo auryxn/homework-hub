@@ -245,14 +245,15 @@ async function main() {
   for (const c of found) {
     const title = (c.displayName || '').trim();
     if (!title) continue;
-    const subject = guessSubject(null, title);
+    const crs = courseFromCard(c);
+    const subject = guessSubject(crs, title);
     const due = dueFromCard(c);
     const status = c.isCompleted || c.allTurnedIn ? 'done'
       : (c.anySubmittedState ? 'in_progress' : 'not_started');
     let a = byTeams.get(c.id) || byTitle.get(title.toLowerCase());
     if (!a) {
       a = {
-        id: slug(title), teams_id: c.id, class_id: c.classId, title, subject, course: courseFromCard(c),
+        id: slug(title), teams_id: c.id, class_id: c.classId, title, subject, course: crs,
         due, points: c.grading ?? 10, status, description: '', files: [],
         repo_path: subject ? SUBJECT_MAP[subject] + '/' + slug(title) : null,
         repo_url: null, teams_url: c.webUrl || null,
