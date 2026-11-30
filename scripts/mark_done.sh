@@ -4,7 +4,7 @@
 set -u
 ID="${1:?usage: mark_done.sh <id> <repo_url>}"
 REPO_URL="${2:-}"
-API="http://127.0.0.1:8787"
+API="${HOMEWORK_HUB_API:-http://127.0.0.1:8787}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
 DATA="$ROOT/data/assignments.json"

@@ -74,11 +74,19 @@ node scripts/scan_teams.mjs --dry
 bash scripts/daily_scan.sh
 ```
 
-### Ежедневный автозапуск (macOS)
+### Автозапуск (macOS, launchd)
 
 ```bash
-bash scripts/setup_wake.sh
-# скрипт только создаёт plist и печатает команды pmset — сам ничего не загружает
+# 1) сам сервер: KeepAlive, поднимается при логине и после падений
+cp ~/.openclaw/workspace/projects/homework-hub/scripts/com.auryxn.homeworkhub.server.plist ~/Library/LaunchAgents/
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.auryxn.homeworkhub.server.plist
+
+# 2) ежедневный скан Teams в 21:00
+cp scripts/com.auryxn.homeworkhub.plist ~/Library/LaunchAgents/
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.auryxn.homeworkhub.plist
+
+# опционально: разбудить Mac перед сканом
+bash scripts/setup_wake.sh   # печатает команды pmset, сам ничего не загружает
 ```
 
 ### Полезные утилиты
