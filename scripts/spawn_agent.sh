@@ -147,12 +147,25 @@ fi
 
 log "=== agent finished id=${ID} exit=${RC} dur=${DUR}s ==="
 
-# The CLI can hit its own timeout after the work is actually delivered. A
-# finished solution counts as success even when the exit code is non-zero.
+# The CLI connection can drop (gateway "tick timeout") while the Gateway keeps
+# running the turn. Do not trust the exit code alone: wait for a committed
+# solution before declaring failure.
+delivered() {
+  [ -f "$REPO_CLONE/$REPO_PATH/README.md" ] || return 1
+  [ -n "$(git -C "$REPO_CLONE" log -1 --oneline -- "$REPO_PATH" 2>/dev/null)" ] || return 1
+  return 0
+}
 DELIVERED=0
-if [ -f "$REPO_CLONE/$REPO_PATH/README.md" ]; then DELIVERED=1; fi
+if delivered; then DELIVERED=1; fi
+if [ "$DELIVERED" -eq 0 ] && [ "$RC" -ne 0 ]; then
+  log "agent CLI exited rc=${RC}; the Gateway may still be finishing this turn — watching for a committed solution (up to 20 min)"
+  for _i in $(seq 1 60); do
+    sleep 20
+    if delivered; then DELIVERED=1; log "solution committed after $((_i * 20))s of watching"; break; fi
+  done
+fi
 if [ "$RC" -ne 0 ] && [ "$DELIVERED" -eq 1 ]; then
-  log "agent exited rc=${RC} but ${REPO_PATH}/README.md exists — treating as delivered"
+  log "agent exited rc=${RC} but ${REPO_PATH} is committed — treating as delivered"
 fi
 
 # --- Write finish info back into the job file ------------------------------

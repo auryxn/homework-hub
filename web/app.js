@@ -676,7 +676,8 @@
 
     // Poll status; stop stream + refresh pill when finished.
     let pollCount = 0;
-    const poll = setInterval(async () => {
+    let pollTimer = null;
+    const pollOnce = async () => {
       try {
         const s = await getJSON('/api/assignments/' + encodeURIComponent(id) + '/status');
         const running = s.running;
@@ -688,11 +689,15 @@
         }
         if (!running && pollCount++ > 2) {
           if (es) { try { es.close(); } catch (_) {} }
-          clearInterval(poll);
+          if (pollTimer) clearInterval(pollTimer);
           if (a && s.status === 'done') setTimeout(() => location.reload(), 1500);
         }
       } catch (_) {}
-    }, 3000);
+    };
+    // Paint the real state immediately; the first interval tick is 3s away and
+    // until then the page would show a stale "остановлен" badge.
+    pollOnce();
+    pollTimer = setInterval(pollOnce, 3000);
   }
 
   // ---------- boot ----------
