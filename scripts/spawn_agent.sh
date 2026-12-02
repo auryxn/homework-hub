@@ -130,6 +130,7 @@ START_MS=$(date +%s)
 unset OPENCLAW_SHELL OPENCLAW_CLI
 cd "$HERE_ROOT" && openclaw agent \
   --session-key "$SESSION_KEY" \
+  --model "${HOMEWORK_AGENT_MODEL:-deepseek/deepseek-flash}" \
   --message "$PROMPT" \
   --timeout 1800 \
   --channel telegram --deliver --reply-to "${HOMEWORK_HUB_TG_TARGET:-1139547914}" \
