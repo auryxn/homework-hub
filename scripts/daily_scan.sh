@@ -39,7 +39,9 @@ fi
 HEALTH="$(curl -s --max-time 3 "$API/api/health" || true)"
 log "server health: ${HEALTH:-<unreachable>}"
 
-# 2. Teams desktop-app scan (launches app with CDP if needed)
+# 2. Teams desktop-app scan (launches app with CDP if needed).
+#    ВАЖНО: только Upcoming и Past due. Вкладку Completed не читаем —
+#    там уже сданные задания, и они не должны попадать в работу.
 if command -v node >/dev/null 2>&1; then
   SCAN_OUT="$(bash "$HERE/scan_teams_app.sh" --enrich --enrich-limit 20 --files 2>&1)"
   RC=$?
@@ -48,6 +50,16 @@ if command -v node >/dev/null 2>&1; then
 else
   log "node not found — cannot scan"
 fi
+
+# 2b. Выполнить все невыполненные задания (AUTO_RUN_PENDING=0 чтобы выключить)
+if [ "${AUTO_RUN_PENDING:-1}" = "1" ]; then
+  log "auto run pending assignments"
+  bash "$HERE/auto_run_pending.sh" 2>&1 | tail -40 >> "$LOG"
+fi
+
+# 2c. Прикрепить ссылки и сдать в Teams (AUTO_TURN_IN=0 чтобы только прикреплять)
+log "submit completed (turn_in=${AUTO_TURN_IN:-1})"
+AUTO_TURN_IN="${AUTO_TURN_IN:-1}" bash "$HERE/submit_completed.sh" 2>&1 | tail -20 >> "$LOG"
 
 # 3. Summary counts
 if [ -f "$ROOT/data/assignments.json" ]; then
