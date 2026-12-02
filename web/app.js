@@ -252,6 +252,7 @@
           '<a href="#" data-go="sched">🏫 Расписание</a>' +
           '<a href="#" data-go="focus">⏱ Фокус</a>' +
           '<a href="http://127.0.0.1:8790/" target="_blank" rel="noopener">💶 Финансы</a>' +
+          '<a href="/study.ics">📅 Календарь (.ics)</a>' +
           '<a href="http://127.0.0.1:8791/" target="_blank" rel="noopener">✈️ TG-бот</a>' +
           '<a href="http://127.0.0.1:5678/" target="_blank" rel="noopener">🔗 n8n</a>' +
         '</div>') +

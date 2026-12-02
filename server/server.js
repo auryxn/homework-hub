@@ -484,6 +484,15 @@ async function handleApi(req, res, urlPath) {
   const url = new URL(req.url || '/', 'http://' + (req.headers.host || 'localhost'));
 
   // GET /api/health
+  if (m === 'GET' && urlPath === '/study.ics') {
+    const icsPath = path.join(DATA_DIR, 'study.ics');
+    try {
+      const buf = await fsp.readFile(icsPath);
+      res.writeHead(200, { 'Content-Type': 'text/calendar; charset=utf-8', 'Content-Disposition': 'inline; filename=study.ics', 'Cache-Control': 'no-store' });
+      return res.end(buf);
+    } catch (_) { return sendJson(res, 404, { ok: false, error: 'ics not generated yet' }); }
+  }
+
   if (m === 'GET' && urlPath === '/api/health') {
     let count = 0;
     try { count = (await loadData()).assignments.length; } catch (_) {}
@@ -923,6 +932,11 @@ const server = http.createServer(async (req, res) => {
     }
     if (urlPath.startsWith('/files/')) {
       return serveDataFile(req, res, urlPath);
+    }
+    if (urlPath === '/study.ics') {
+      const icsBuf = await fsp.readFile(path.join(DATA_DIR, 'study.ics'));
+      res.writeHead(200, { 'Content-Type': 'text/calendar; charset=utf-8', 'Content-Disposition': 'inline; filename=study.ics', 'Cache-Control': 'no-store' });
+      return res.end(icsBuf);
     }
     if (urlPath.startsWith('/api/')) {
       return await handleApi(req, res, urlPath);
