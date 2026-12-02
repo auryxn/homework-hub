@@ -12,6 +12,13 @@ import sys
 from datetime import datetime, timedelta
 
 data = json.load(open(sys.argv[1]))
+EXCLUDE = set()
+exclude_path = os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])), "submit-exclude.json")
+if os.path.isfile(exclude_path):
+    try:
+        EXCLUDE = set(json.load(open(exclude_path)).get("ids", []))
+    except Exception:
+        EXCLUDE = set()
 done = json.load(open(sys.argv[2])) if len(sys.argv) > 2 else {}
 jobs_dir = sys.argv[3] if len(sys.argv) > 3 else ""
 hours = int(sys.argv[4]) if len(sys.argv) > 4 else 12
@@ -42,6 +49,8 @@ def fresh(assignment_id):
 
 for a in data.get("assignments", []):
     if a.get("status") != "done":
+        continue
+    if a.get("id") in EXCLUDE:
         continue
     if not a.get("teams_id") or not a.get("class_id") or not a.get("repo_url"):
         continue
