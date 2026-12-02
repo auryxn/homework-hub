@@ -1,20 +1,21 @@
 <!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Study Studio — домашки</title>
+<title>Study Studio — ядро</title>
 <link rel="stylesheet" href="studio.css">
-<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 </head><body>
 <div class="app">
 <nav class="side" aria-label="Разделы">
   <div class="brand">
     <span class="mark" aria-hidden="true">📚</span>
-    <h1>Study Studio<small>домашки · ЕГУ</small></h1>
+    <h1>Study Studio<small>ядро · ЕГУ</small></h1>
   </div>
-  <div class="navlabel">Обзор</div>
-  <button data-v="list" class="on"><span class="ico">☰</span>Все задания<span class="navcount" id="cntAll">·</span></button>
-    <button data-v="sched"><span class="ico">🏫</span>Расписание</button>
+  <div class="navlabel">Ядро</div>
+  <button data-v="home" class="on"><span class="ico">🏠</span>Обзор</button>
+  <div class="navlabel">Учёба</div>
+  <button data-v="list"><span class="ico">☰</span>Домашки<span class="navcount" id="cntAll">·</span></button>
+  <button data-v="sched"><span class="ico">🏫</span>Расписание</button>
   <button data-v="cal"><span class="ico">🗓</span>Календарь</button>
   <button data-v="graph"><span class="ico">🕸</span>Граф</button>
   <button data-v="focus"><span class="ico">⏱</span>Фокус</button>
@@ -24,7 +25,7 @@
   </div>
 </nav>
 <main class="main"><div class="wrap">
-  <div class="page-head"><h2 id="hd">Все задания</h2></div>
+  <div class="page-head"><h2 id="hd">Обзор</h2></div>
   <p class="lead" id="hdSub">Активные, просроченные и архив — в одном месте.</p>
   <form id="qa" autocomplete="off">
     <input type="text" id="qt" placeholder="Новое задание — введите и нажмите Enter" aria-label="Название задания">

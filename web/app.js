@@ -166,7 +166,7 @@
   }
 
   // ---------- views ----------
-  let STATE = { active: 'list', q: '', layout: 'board' };
+  let STATE = { active: 'home', q: '', layout: 'board' };
 
   const SUBJECTS = ['Soft Engineering', 'OS And Syst Software', 'Multithread Java',
     'Machine Learning', 'Basics of IP Law', 'Web Dev .NET', 'Backend Node.js',
@@ -200,6 +200,66 @@
       '<div><b>' + pct + '%</b><span>выполнено · ' + done.length + '/' + items.length + '</span>' +
         '<div class="pr" style="margin-top:8px"><i style="width:' + pct + '%;background:var(--acc)"></i></div></div>' +
     '</div>');
+  }
+
+  // ---------- home (ядро) ----------
+  function fmtDT(iso){
+    if(!iso) return '';
+    const d = new Date(iso);
+    return d.toLocaleString('ru-RU', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' });
+  }
+
+  function renderHome(data, host, schedule){
+    const items = data.assignments || [];
+    const now = Date.now();
+    const active = items.filter(a => a.status !== 'done');
+    const overdue = active.filter(a => a.due && new Date(a.due).getTime() < now);
+    const soon = active.filter(a => a.due && new Date(a.due).getTime() >= now)
+      .sort((x,y) => new Date(x.due) - new Date(y.due)).slice(0, 4);
+
+    const classes = (schedule && schedule.classes) || [];
+    const upcoming = classes.filter(c => new Date(c.end).getTime() >= now).slice(0, 4);
+    const current = classes.find(c => new Date(c.start).getTime() <= now && new Date(c.end).getTime() >= now);
+
+    const done = items.filter(a => a.status === 'done').length;
+    const pct = items.length ? Math.round(done / items.length * 100) : 0;
+
+    const card = (title, body, cls) => '<section class="card ' + (cls||'') + '"><h3>' + title + '</h3>' + body + '</section>';
+
+    const nowBlock = current
+      ? '<div class="now-line"><span class="dot"></span><b>' + esc(current.subject) + '</b> до ' + esc(current.end.slice(11,16)) + (current.room ? ' · ' + esc(current.room) : '') + '</div>'
+      : '<div class="now-line muted">Сейчас пар нет</div>';
+
+    const nextList = upcoming.length ? upcoming.map(c =>
+      '<div class="row-item"><span class="time">' + esc(c.start.slice(11,16)) + '–' + esc(c.end.slice(11,16)) + '</span><span>' +
+      esc(c.subject) + '</span><span class="muted">' + esc(c.date.slice(5)) + (c.room ? ' · ' + esc(c.room) : '') + '</span></div>').join('')
+      : '<div class="muted">Расписание пустое</div>';
+
+    const dueList = soon.length ? soon.map(a =>
+      '<a class="row-item link" href="assignment.html?id=' + encodeURIComponent(a.id) + '"><span class="time">' + esc(fmtDT(a.due)) +
+      '</span><span>' + esc(a.title) + '</span><span class="muted">' + esc(a.subject || '') + '</span></a>').join('')
+      : '<div class="muted">Ближайших дедлайнов нет</div>';
+
+    host.innerHTML =
+      '<div class="home-grid">' +
+        card('Сейчас', nowBlock + nextList) +
+        card('Дедлайны', dueList) +
+        card('Прогресс', '<div class="big">' + pct + '%</div><div class="muted">' + done + ' из ' + items.length + ' заданий закрыто</div>' +
+          '<div class="pr" style="margin-top:10px"><i style="width:' + pct + '%;background:var(--acc)"></i></div>' +
+          (overdue.length ? '<div class="muted" style="margin-top:8px;color:var(--red)">Просрочено: ' + overdue.length + '</div>' : '')) +
+        card('Быстрый доступ', '<div class="quick">' +
+          '<a href="#" data-go="list">📚 Домашки</a>' +
+          '<a href="#" data-go="sched">🏫 Расписание</a>' +
+          '<a href="#" data-go="focus">⏱ Фокус</a>' +
+          '<a href="http://127.0.0.1:8790/" target="_blank" rel="noopener">💶 Финансы</a>' +
+          '<a href="http://127.0.0.1:8791/" target="_blank" rel="noopener">✈️ TG-бот</a>' +
+          '<a href="http://127.0.0.1:5678/" target="_blank" rel="noopener">🔗 n8n</a>' +
+        '</div>') +
+      '</div>';
+
+    host.querySelectorAll('[data-go]').forEach(a => a.addEventListener('click', (e) => {
+      e.preventDefault(); STATE.active = a.dataset.go; render();
+    }));
   }
 
   function renderList(data, host){
@@ -399,11 +459,13 @@
     try { const saved = localStorage.getItem('hh_layout'); if (saved) STATE.layout = saved; } catch (_) {}
     const tabs = document.querySelectorAll('[data-v]');
     tabs.forEach(b => b.classList.toggle('on', b.dataset.v === STATE.active));
-    const TITLES = { list: ['Все задания', 'Активные, просроченные и архив — в одном месте.'],
+    const TITLES = { home: ['Обзор', 'Пары, дедлайны и прогресс — всё, что нужно сегодня.'],
+      list: ['Домашки', 'Все задания: активные, просроченные и архив.'],
       sched: ['Расписание', 'Пары на неделе и дедлайны рядом.'],
       cal: ['Календарь', 'Дедлайны по дням месяца.'], stats: ['Прогресс', 'Сколько сделано по каждому предмету.'],
       graph: ['Граф связей', 'Визуальная карта зависимостей заданий.'], focus: ['Фокус', 'Помодоро-таймер для сессии.'] };
     const t = TITLES[STATE.active] || TITLES.list;
+    const qa = document.getElementById('qa'); if (qa) qa.style.display = STATE.active === 'list' ? '' : 'none';
     const hd = document.getElementById('hd'); if (hd) hd.textContent = t[0];
     const sub = document.getElementById('hdSub'); if (sub) sub.textContent = t[1];
     if (window.HHGraph && STATE.active !== 'graph') HHGraph.stop();
@@ -413,6 +475,7 @@
       if (STATE.active === 'graph' && window.HHGraph) HHGraph.render(data, view);
       else if (STATE.active === 'sched' && window.HHSchedule) HHSchedule.render(data, view, _refresh());
       else if (['cal', 'focus', 'stats'].includes(STATE.active) && window.HHExtra) HHExtra.render(STATE.active, data, view, _refresh());
+      else if (STATE.active === 'home') { let sched = null; try { sched = await getJSON('/api/schedule'); } catch (_) {} view.innerHTML=''; renderHome(data, view, sched); }
       else if (STATE.active === 'stats') renderStats(data, view);
       else if (STATE.active === 'list' && STATE.layout === 'board') { view.innerHTML = ''; view.appendChild(el(viewBar())); const box = el('<div></div>'); view.appendChild(box); renderBoard(data, box); }
       else if (STATE.active === 'list' && STATE.layout === 'due') { view.innerHTML = ''; view.appendChild(el(viewBar())); const box = el('<div></div>'); view.appendChild(box); renderDueBoard(data, box); }
