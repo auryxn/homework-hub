@@ -1,17 +1,32 @@
 {
   "sse-task-16-user-jobs": {
     "repo_url": "https://github.com/auryxn/sdc-homework-3/tree/main/soft-engineering/sse-task-16-user-jobs",
-    "turn_in": false,
-    "at": "2026-12-02T17:36:29"
+    "turn_in": true,
+    "at": "2026-12-02T17:40:31"
   },
   "sse-task-17-gains-and-pains": {
     "repo_url": "https://github.com/auryxn/sdc-homework-3/tree/main/soft-engineering/sse-task-17-gains-and-pains",
-    "turn_in": false,
-    "at": "2026-12-02T17:36:45"
+    "turn_in": true,
+    "at": "2026-12-02T17:40:43"
   },
   "sse-task-18-gain-creators-and-pain-relievers": {
     "repo_url": "https://github.com/auryxn/sdc-homework-3/tree/main/soft-engineering/sse-task-18-gain-creators-and-pain-relievers",
-    "turn_in": false,
-    "at": "2026-12-02T17:37:02"
+    "turn_in": true,
+    "at": "2026-12-02T17:40:56"
+  },
+  "lab-2": {
+    "repo_url": "https://github.com/auryxn/sdc-homework-3/tree/main/os-and-syst-software/lab-2",
+    "turn_in": true,
+    "at": "2026-12-02T17:40:16"
+  },
+  "hometask-1-etl": {
+    "repo_url": "https://github.com/auryxn/sdc-homework-3/tree/main/sql-and-data-processing/hometask-1-etl",
+    "turn_in": true,
+    "at": "2026-12-02T17:40:23"
+  },
+  "volatile-and-synchronization": {
+    "repo_url": "https://github.com/auryxn/sdc-homework-3/tree/main/multithread-java/volatile-and-synchronization",
+    "turn_in": true,
+    "at": "2026-12-02T17:41:03"
   }
 }

@@ -10,7 +10,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
 API="${HOMEWORK_HUB_API:-http://127.0.0.1:8787}"
 LOG="$ROOT/data/logs/auto_run.log"
-LIMIT="${AUTO_RUN_LIMIT:-5}"
+LIMIT="${AUTO_RUN_LIMIT:-0}"   # 0 = без лимита, делаем все невыполненные
 MIN_DESC="${AUTO_RUN_MIN_DESC:-80}"
 
 log() { printf '[%s] %s\n' "$(date '+%Y-%m-%dT%H:%M:%S%z')" "$*" | tee -a "$LOG"; }

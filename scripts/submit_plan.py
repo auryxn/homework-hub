@@ -1,22 +1,55 @@
 #!/usr/bin/env python3
-"""Print TSV: id, teams_id, class_id, title, repo_url for assignments to submit.
+"""Print TSV: id, teams_id, class_id, title, repo_url for FRESH assignments only.
 
-usage: submit_plan.py <assignments.json> <submissions.json> [turnin]
+usage: submit_plan.py <assignments.json> <submissions.json> <jobs_dir> <hours> [turnin]
+
+Сдаём только то, что наш агент доделал за последние <hours> часов.
+Всё, что уже лежало в "done" раньше, не трогаем.
 """
 import json
+import os
 import sys
+from datetime import datetime, timedelta
 
 data = json.load(open(sys.argv[1]))
 done = json.load(open(sys.argv[2])) if len(sys.argv) > 2 else {}
-mode = sys.argv[3] if len(sys.argv) > 3 else "dry"
+jobs_dir = sys.argv[3] if len(sys.argv) > 3 else ""
+hours = int(sys.argv[4]) if len(sys.argv) > 4 else 12
+mode = sys.argv[5] if len(sys.argv) > 5 else "dry"
+
+cutoff = datetime.now() - timedelta(hours=hours)
+
+
+def fresh(assignment_id):
+    path = os.path.join(jobs_dir, assignment_id + ".json")
+    if not os.path.isfile(path):
+        return False
+    try:
+        job = json.load(open(path))
+    except Exception:
+        return False
+    if job.get("status") != "finished":
+        return False
+    stamp = job.get("finished_at")
+    if not stamp:
+        return False
+    try:
+        when = datetime.fromisoformat(stamp.replace("Z", "").split("+")[0])
+    except Exception:
+        return False
+    return when >= cutoff
+
+
 for a in data.get("assignments", []):
     if a.get("status") != "done":
         continue
     if not a.get("teams_id") or not a.get("class_id") or not a.get("repo_url"):
         continue
     prev = done.get(a["id"])
-    if prev:
-        # уже прикрепляли; повторяем только чтобы нажать Turn in
-        if not (mode == "turnin" and not prev.get("turn_in")):
-            continue
+    if prev and not (mode == "turnin" and not prev.get("turn_in")):
+        continue
+    if prev and prev.get("turn_in"):
+        continue
+    if not fresh(a["id"]):
+        continue
     print("\t".join([a["id"], a["teams_id"], a["class_id"], (a.get("title") or "").replace("\t", " "), a["repo_url"]]))

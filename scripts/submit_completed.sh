@@ -23,7 +23,8 @@ TMP="$(mktemp)"
 
 MODE="dry"
 [ "$AUTO_TURN_IN" = "1" ] && MODE="turnin"
-python3 "$HERE/submit_plan.py" "$DATA" "$SUB" "$MODE" > "$TMP"
+FRESH_HOURS="${FRESH_HOURS:-12}"
+python3 "$HERE/submit_plan.py" "$DATA" "$SUB" "$ROOT/data/jobs" "$FRESH_HOURS" "$MODE" > "$TMP"
 if [ ! -s "$TMP" ]; then
   echo "[submit] nothing to submit" | tee -a "$LOG"
   rm -f "$TMP"

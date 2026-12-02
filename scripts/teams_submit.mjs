@@ -76,7 +76,7 @@ async function main() {
 
     // уже сдано — не трогаем
     const state0 = String(await evaluate(send, "(function(){return (document.body.innerText||'').replace(/\\s+/g,' ');})()"));
-    if (state0.indexOf('Undo turn in') >= 0 || /Turned in/i.test(state0)) {
+    if (state0.indexOf('Undo turn in') >= 0 || /Turned in|Returned|Turn in again/i.test(state0)) {
       console.log('[submit] already turned in, skipping:', assignmentId);
       return 0;
     }
