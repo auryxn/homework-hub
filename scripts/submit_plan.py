@@ -54,6 +54,8 @@ for a in data.get("assignments", []):
         continue
     if not a.get("teams_id") or not a.get("class_id") or not a.get("repo_url"):
         continue
+    if not a.get("due"):
+        continue  # без дедлайна не сдаём
     prev = done.get(a["id"])
     if prev and not (mode == "turnin" and not prev.get("turn_in")):
         continue

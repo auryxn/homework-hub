@@ -17,6 +17,8 @@ items = data.get("assignments", data if isinstance(data, list) else [])
 for a in items:
     if a.get("status") == "done" or a.get("id") in EXCLUDE:
         continue
+    if not a.get("due"):
+        continue  # без дедлайна не трогаем
     desc = (a.get("description") or "").strip()
     files = a.get("files") or []
     if len(desc) < min_desc and not files:
