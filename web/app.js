@@ -209,7 +209,19 @@
     return d.toLocaleString('ru-RU', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' });
   }
 
-  function renderHome(data, host, schedule){
+  function gradesBlock(g){
+    if(!g || !g.bySubject || !Object.keys(g.bySubject).length){
+      return '<div class="muted">Оценок пока нет — дождись ночного скана.</div>';
+    }
+    const rows = Object.entries(g.bySubject).sort((a,b) => b[1].avg - a[1].avg);
+    return rows.map(function(pair){
+      const name = pair[0], v = pair[1];
+      return '<div class="row-item"><span class="time">' + v.avg + '%</span><span>' + esc(name) +
+        '</span><span class="muted">' + v.graded + ' оц.</span></div>';
+    }).join('') +
+      '<div class="muted" style="margin-top:8px">Обновлено ' + esc((g.updated_at || '').slice(0,16).replace('T',' ')) + '</div>';
+  }
+  function renderHome(data, host, schedule, grades){
     const items = data.assignments || [];
     const now = Date.now();
     const active = items.filter(a => a.status !== 'done');
@@ -244,6 +256,7 @@
       '<div class="home-grid">' +
         card('Сейчас', nowBlock + nextList) +
         card('Дедлайны', dueList) +
+        card('Оценки', gradesBlock(grades)) +
         card('Прогресс', '<div class="big">' + pct + '%</div><div class="muted">' + done + ' из ' + items.length + ' заданий закрыто</div>' +
           '<div class="pr" style="margin-top:10px"><i style="width:' + pct + '%;background:var(--acc)"></i></div>' +
           (overdue.length ? '<div class="muted" style="margin-top:8px;color:var(--red)">Просрочено: ' + overdue.length + '</div>' : '')) +
@@ -476,7 +489,7 @@
       if (STATE.active === 'graph' && window.HHGraph) HHGraph.render(data, view);
       else if (STATE.active === 'sched' && window.HHSchedule) HHSchedule.render(data, view, _refresh());
       else if (['cal', 'focus', 'stats'].includes(STATE.active) && window.HHExtra) HHExtra.render(STATE.active, data, view, _refresh());
-      else if (STATE.active === 'home') { let sched = null; try { sched = await getJSON('/api/schedule'); } catch (_) {} view.innerHTML=''; renderHome(data, view, sched); }
+      else if (STATE.active === 'home') { let sched = null, grades = null; try { sched = await getJSON('/api/schedule'); } catch (_) {} try { grades = await getJSON('/api/grades'); } catch (_) {} view.innerHTML=''; renderHome(data, view, sched, grades); }
       else if (STATE.active === 'stats') renderStats(data, view);
       else if (STATE.active === 'list' && STATE.layout === 'board') { view.innerHTML = ''; view.appendChild(el(viewBar())); const box = el('<div></div>'); view.appendChild(box); renderBoard(data, box); }
       else if (STATE.active === 'list' && STATE.layout === 'due') { view.innerHTML = ''; view.appendChild(el(viewBar())); const box = el('<div></div>'); view.appendChild(box); renderDueBoard(data, box); }

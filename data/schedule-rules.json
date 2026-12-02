@@ -1,0 +1,10 @@
+{
+  "drop_weekdays": [
+    5
+  ],
+  "keep_only": {
+    "4": [
+      "Multithread Java"
+    ]
+  }
+}

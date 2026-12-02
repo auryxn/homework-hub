@@ -1,0 +1,153 @@
+{
+  "updated_at": "2026-12-02T16:06:18.791Z",
+  "total": 17,
+  "graded": 9,
+  "items": [
+    {
+      "title": "SSE Task 33: Operation time",
+      "subject": "Soft Engineering",
+      "grade": null,
+      "max": null,
+      "percent": null,
+      "raw": "SSE Task 33: Operation time Submitted at 8:18 PM 2026 HR S5 Soft Engineering Turned in"
+    },
+    {
+      "title": "SSE Task 34: Operating space",
+      "subject": "Soft Engineering",
+      "grade": null,
+      "max": null,
+      "percent": null,
+      "raw": "SSE Task 34: Operating space Submitted at 8:19 PM 2026 HR S5 Soft Engineering Turned in"
+    },
+    {
+      "title": "SSE Task 35: Ideal Final Result",
+      "subject": "Soft Engineering",
+      "grade": null,
+      "max": null,
+      "percent": null,
+      "raw": "SSE Task 35: Ideal Final Result Submitted at 8:19 PM 2026 HR S5 Soft Engineering Turned in"
+    },
+    {
+      "title": "SSE Task 36: Resource analysis & solution",
+      "subject": "Soft Engineering",
+      "grade": null,
+      "max": null,
+      "percent": null,
+      "raw": "SSE Task 36: Resource analysis & solution Submitted at 8:19 PM 2026 HR S5 Soft Engineering Turned in"
+    },
+    {
+      "title": "Volatile and synchronization",
+      "subject": "Multithread Java",
+      "grade": null,
+      "max": null,
+      "percent": null,
+      "raw": "Volatile and synchronization Submitted at 3:29 PM 2026 HR S5 Multithread Java Turned in"
+    },
+    {
+      "title": "Test 2 2026 HR S5 Machine Learning 60/100 points",
+      "subject": "Machine Learning",
+      "grade": 60,
+      "max": 100,
+      "percent": 60,
+      "raw": "Test 2 2026 HR S5 Machine Learning 60/100 points"
+    },
+    {
+      "title": "L Lab #3. Динамическая память и стратегии расширения",
+      "subject": "OS And Syst Software",
+      "grade": null,
+      "max": null,
+      "percent": null,
+      "raw": "L Lab #3. Динамическая память и стратегии расширения Submitted at 12:29 AM 2026 HR S5 OS And Syst Software Turned in"
+    },
+    {
+      "title": "S SSE Task 29: Root-Cause Analysis 2026 HR S5 Soft Engineering 10/10 points",
+      "subject": "Soft Engineering",
+      "grade": 10,
+      "max": 10,
+      "percent": 100,
+      "raw": "S SSE Task 29: Root-Cause Analysis 2026 HR S5 Soft Engineering 10/10 points"
+    },
+    {
+      "title": "S SSE Task 30: Root-Conflict Analysis 2026 HR S5 Soft Engineering 10/10 points",
+      "subject": "Soft Engineering",
+      "grade": 10,
+      "max": 10,
+      "percent": 100,
+      "raw": "S SSE Task 30: Root-Conflict Analysis 2026 HR S5 Soft Engineering 10/10 points"
+    },
+    {
+      "title": "S SSE Task 31: Solving the contradiction 2026 HR S5 Soft Engineering 10/10 points",
+      "subject": "Soft Engineering",
+      "grade": 10,
+      "max": 10,
+      "percent": 100,
+      "raw": "S SSE Task 31: Solving the contradiction 2026 HR S5 Soft Engineering 10/10 points"
+    },
+    {
+      "title": "S SSE Task 32: Contradiction in property 2026 HR S5 Soft Engineering 10/10 points",
+      "subject": "Soft Engineering",
+      "grade": 10,
+      "max": 10,
+      "percent": 100,
+      "raw": "S SSE Task 32: Contradiction in property 2026 HR S5 Soft Engineering 10/10 points"
+    },
+    {
+      "title": "S SSE Task 25: Build function structure of the process 2026 HR S5 Soft Engineering 10/10 points",
+      "subject": "Soft Engineering",
+      "grade": 10,
+      "max": 10,
+      "percent": 100,
+      "raw": "S SSE Task 25: Build function structure of the process 2026 HR S5 Soft Engineering 10/10 points"
+    },
+    {
+      "title": "S SSE Task 26: Intersected processes 2026 HR S5 Soft Engineering 10/10 points",
+      "subject": "Soft Engineering",
+      "grade": 10,
+      "max": 10,
+      "percent": 100,
+      "raw": "S SSE Task 26: Intersected processes 2026 HR S5 Soft Engineering 10/10 points"
+    },
+    {
+      "title": "DP Data parallelism",
+      "subject": "Multithread Java",
+      "grade": null,
+      "max": null,
+      "percent": null,
+      "raw": "DP Data parallelism Submitted at 2:16 PM 2026 HR S5 Multithread Java Turned in"
+    },
+    {
+      "title": "L Lab #2: Анатомия памяти процесса и указатели",
+      "subject": "OS And Syst Software",
+      "grade": null,
+      "max": null,
+      "percent": null,
+      "raw": "L Lab #2: Анатомия памяти процесса и указатели Submitted at 10:15 PM 2026 HR S5 OS And Syst Software Turned in"
+    },
+    {
+      "title": "S SSE Task 27: Define negative functions 2026 HR S5 Soft Engineering 9/10 points",
+      "subject": "Soft Engineering",
+      "grade": 9,
+      "max": 10,
+      "percent": 90,
+      "raw": "S SSE Task 27: Define negative functions 2026 HR S5 Soft Engineering 9/10 points"
+    },
+    {
+      "title": "S SSE Task 28: Define functional contradictions 2026 HR S5 Soft Engineering 9/10 points",
+      "subject": "Soft Engineering",
+      "grade": 9,
+      "max": 10,
+      "percent": 90,
+      "raw": "S SSE Task 28: Define functional contradictions 2026 HR S5 Soft Engineering 9/10 points"
+    }
+  ],
+  "bySubject": {
+    "Machine Learning": {
+      "avg": 60,
+      "graded": 1
+    },
+    "Soft Engineering": {
+      "avg": 98,
+      "graded": 8
+    }
+  }
+}

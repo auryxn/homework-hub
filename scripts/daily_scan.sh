@@ -53,7 +53,12 @@ fi
 
 # 2b. Выполнить все невыполненные задания (AUTO_RUN_PENDING=0 чтобы выключить)
 if [ "${AUTO_RUN_PENDING:-1}" = "1" ]; then
-  log "auto run pending assignments"
+  # 2b0. Оценки из Teams (Completed) — только чтение
+if [ "${SCAN_GRADES:-1}" = "1" ]; then
+  node "$HERE/scan_grades.mjs" >> "$LOG" 2>&1 && log "grades scan ok" || log "grades scan failed"
+fi
+
+log "auto run pending assignments"
   bash "$HERE/auto_run_pending.sh" 2>&1 | tail -40 >> "$LOG"
 fi
 
@@ -75,3 +80,6 @@ fi
 
 log "daily scan done"
 exit 0
+
+# 3b. Обновить .ics
+python3 "$HERE/make_ics.py" 60 >> "$LOG" 2>&1 || true

@@ -493,6 +493,13 @@ async function handleApi(req, res, urlPath) {
     } catch (_) { return sendJson(res, 404, { ok: false, error: 'ics not generated yet' }); }
   }
 
+  if (m === 'GET' && urlPath === '/api/grades') {
+    try {
+      const raw = await fsp.readFile(path.join(DATA_DIR, 'grades.json'), 'utf8');
+      return sendJson(req, res, 200, JSON.parse(raw));
+    } catch (_) { return sendJson(req, res, 200, { updated_at: null, total: 0, graded: 0, items: [], bySubject: {} }); }
+  }
+
   if (m === 'GET' && urlPath === '/api/health') {
     let count = 0;
     try { count = (await loadData()).assignments.length; } catch (_) {}
